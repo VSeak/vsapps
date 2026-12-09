@@ -1,7 +1,12 @@
 // ---------- Home: this year's draw and past years ----------
 
-// A draw shown but not saved yet: {year, picks: [{kid_id, adult_id}], repeats}. Drawing again replaces it; leaving the page drops it.
+// A draw shown but not saved yet: {year, picks: [{kid_id, adult_id}], repeats, fresh}. Drawing again replaces it; leaving the page drops it.
+// fresh: just drawn, so the kids pop in; a swap or an opened saved draw shows them still.
 let pending = null;
+// The kid tapped first when swapping two kids in the pending draw.
+let swapKid = null;
+
+const countRepeats = (picks, last) => picks.filter(p => last.get(p.kid_id) === p.adult_id).length;
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const randInt = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -47,12 +52,15 @@ function pickGroups(picks, people, last = new Map()) {
     .sort((a, b) => byName(a.adult, b.adult));
 }
 
-function groupsHTML(groups, { animate = false } = {}) {
+// swap: kids are buttons (tap two to trade them); picked is the kid tapped first.
+function groupsHTML(groups, { animate = false, swap = false, picked = null } = {}) {
   let i = 0;
+  const tag = swap ? 'button' : 'span';
   return `<div class="groups">${groups.map(g => `<div class="group">
       <div class="group-head"><b>${esc(g.adult.name)}</b><span class="muted">${plural(g.kids.length, 'kid')}</span></div>
-      <div class="kids">${g.kids.map(k => `<span class="kid${k.repeat ? ' repeat' : ''}${animate ? ' pop' : ''}"${animate ? ` style="--i:${i++}"` : ''}
-        ${k.repeat ? 'title="Same as last year"' : ''}>${esc(k.kid.name)}</span>`).join('')}</div>
+      <div class="kids">${g.kids.map(k => `<${tag} class="kid${k.repeat ? ' repeat' : ''}${animate ? ' pop' : ''}${swap ? ' swap' : ''}${swap && k.kid.id === picked ? ' picked' : ''}"${animate ? ` style="--i:${i++}"` : ''}
+        ${swap ? `type="button" data-kid="${k.kid.id}" aria-pressed="${k.kid.id === picked}"` : ''}
+        ${k.repeat ? 'title="Same as last year"' : ''}>${esc(k.kid.name)}${k.repeat ? '<span class="sr-only"> (same as last year)</span>' : ''}</${tag}>`).join('')}</div>
     </div>`).join('')}</div>`;
 }
 
@@ -77,6 +85,7 @@ async function homePage() {
   const lastYear = years.find(y => y < year);
   const last = new Map(picks.filter(p => p.year === lastYear).map(p => [p.kid_id, p.adult_id]));
   if (pending?.year !== year) pending = null;
+  if (!pending?.picks.some(p => p.kid_id === swapKid)) swapKid = null;
 
   const ready = adults.length && kids.length;
   const each = ready ? (kids.length % adults.length ? `${Math.floor(kids.length / adults.length)}–${Math.ceil(kids.length / adults.length)}` : kids.length / adults.length) : 0;
@@ -88,13 +97,14 @@ async function homePage() {
     main = `<div class="card hero-card">
       <div class="row between wrap"><div><p class="eyebrow">Not saved yet</p><h2>Christmas ${year}</h2></div>
         <div class="row">${saved.length ? '<button id="keep" class="ghost small">Keep Saved</button>' : ''}<button id="again" class="ghost small">Draw Again</button><button id="save" class="fill small">Save ${year}</button></div></div>
-      ${lastYear ? `<p class="hint">${pending.repeats ? `${plural(pending.repeats, 'kid')} couldn't avoid last year's adult (marked).` : `No one has a kid they had in ${lastYear}.`}</p>` : ''}
-      ${groupsHTML(groups, { animate: true })}</div>`;
+      ${lastYear ? `<p class="hint">${pending.repeats ? `${plural(pending.repeats, 'kid')} ${pending.fresh ? "couldn't avoid" : 'have'} last year's adult (marked).` : `No one has a kid they had in ${lastYear}.`}</p>` : ''}
+      ${groupsHTML(groups, { animate: pending.fresh, swap: true, picked: swapKid })}
+      <p class="hint swap-hint" aria-live="polite">${swapKid ? `Now tap a kid under another adult to swap with ${esc(people.find(p => p.id === swapKid)?.name ?? '')}.` : 'To swap two kids, tap one, then tap one under another adult.'}</p></div>`;
   } else if (saved.length) {
     const groups = pickGroups(saved, people, last);
     main = `<div class="card hero-card">
       <div class="row between wrap"><div><p class="eyebrow">Saved ${fmtDate(iso(new Date(saved[0].saved_at)))}</p><h2>Christmas ${year}</h2></div>
-        <div class="row"><button id="copy" class="ghost small">Copy</button><button id="redo" class="ghost small">Redraw</button><button class="ghost small danger" data-del="${year}">Delete</button></div></div>
+        <div class="row"><button id="copy" class="ghost small">Copy</button><button id="swap" class="ghost small">Swap Kids</button><button id="redo" class="ghost small">Redraw</button><button class="ghost small danger" data-del="${year}">Delete</button></div></div>
       ${groupsHTML(groups)}</div>`;
   } else if (!ready) {
     main = `<div class="card empty hero-card"><h2>Christmas ${year}</h2>
@@ -123,10 +133,34 @@ async function homePage() {
     const groups = pickGroups(picks.filter(p => p.year === y), people);
     await busy(btn, async () => { await navigator.clipboard.writeText(pickText(y, groups)); flash('Copied. Paste it anywhere.'); });
   };
-  const doDraw = () => { pending = { year, ...drawPicks(adults, kids, last) }; redraw(); };
+  const doDraw = () => { pending = { year, ...drawPicks(adults, kids, last), fresh: true }; swapKid = null; redraw(); };
   if ($('#draw')) $('#draw').onclick = doDraw;
   if ($('#again')) $('#again').onclick = doDraw;
-  if ($('#keep')) $('#keep').onclick = () => { pending = null; redraw(); };
+  if ($('#keep')) $('#keep').onclick = () => { pending = null; swapKid = null; redraw(); };
+  // Swap Kids on a saved draw: open a copy of it as the pending draw, so it saves (or Keep Saved drops it) like a new one.
+  if ($('#swap')) $('#swap').onclick = () => {
+    const copied = saved.map(p => ({ kid_id: p.kid_id, adult_id: p.adult_id }));
+    pending = { year, picks: copied, repeats: countRepeats(copied, last), fresh: false };
+    swapKid = null;
+    redraw();
+  };
+  // Tap a kid, then a kid under another adult: they trade adults, so every adult keeps the same count.
+  // Tapping the first kid again, or another kid under the same adult, changes which one is picked.
+  const tapKid = id => {
+    const a = pending.picks.find(p => p.kid_id === swapKid), b = pending.picks.find(p => p.kid_id === id);
+    if (!a || a === b) swapKid = a === b ? null : id;
+    else if (a.adult_id === b.adult_id) swapKid = id;
+    else {
+      [a.adult_id, b.adult_id] = [b.adult_id, a.adult_id];
+      pending.repeats = countRepeats(pending.picks, last);
+      pending.fresh = false;
+      swapKid = null;
+      const who = new Map(people.map(p => [p.id, p.name]));
+      flash(`Swapped ${who.get(a.kid_id)} and ${who.get(b.kid_id)}.`);
+    }
+    redraw();
+    requestAnimationFrame(() => $(`[data-kid="${id}"]`)?.focus());
+  };
   if ($('#copy')) $('#copy').onclick = e => copy(year, e.target);
   if ($('#redo')) $('#redo').onclick = async () => {
     if (!await ask({ title: `Redraw ${year}?`, ok: 'Redraw', warn: true,
@@ -143,6 +177,8 @@ async function homePage() {
     redraw();
   });
   app.onclick = async e => {
+    const k = e.target.closest('[data-kid]');
+    if (k && pending) return tapKid(k.dataset.kid);
     const c = e.target.closest('[data-copy]');
     if (c) return copy(+c.dataset.copy, c);
     const d = e.target.closest('[data-del]');
