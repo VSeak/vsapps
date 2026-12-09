@@ -136,14 +136,14 @@ function historyHTML(s, hist) {
   const right = h => {
     const n = hist.notes?.(h.session_date) || 0;
     const btns = (!hist.notes ? '' : n ? `<button type="button" class="small ghost" data-hist-notes="${h.session_date}">Notes (${n})</button>`
-      : `<button type="button" class="small ghost" data-hist-add-notes="${h.session_date}">Add Notes</button>`)
+      : hist.readOnly ? '' : `<button type="button" class="small ghost" data-hist-add-notes="${h.session_date}">Add Notes</button>`)
       + (hist.readOnly ? '' : `<button type="button" class="small ghost danger" data-hist-del="${h.id || 'next'}">Delete</button>`);
     return `<div class="row">${btns}</div>`;
   };
   return `${historyCount(list)}
     ${shown.length ? `<ul class="list">${shown.map(h => historyItem(h, right(h))).join('')}</ul>` : '<p class="muted">No past sessions yet.</p>'}
     ${pagerHTML(page, list.length, HISTORY_PAGE)}
-    <button type="button" class="small" data-hist-add style="margin-top:.6rem">+ Add Past Session</button>`;
+    ${hist.readOnly ? '' : '<button type="button" class="small" data-hist-add style="margin-top:.6rem">+ Add Past Session</button>'}`;
 }
 
 // The Next Session card: dark, like the one the student sees. Coming up, it says how soon; ended, it's struck through
@@ -469,19 +469,20 @@ function studentHistory(log, next) {
 // The coach they had when coaching ended: the one whose time as coach ended then (older ends used the browser clock).
 const endedCoach = (s, coaches) => s.training_ended_at && coaches.find(c => c.ended_at
   && Math.abs(new Date(c.ended_at) - new Date(s.training_ended_at)) < 5 * 60e3)?.staff_id;
-// Resuming gives them back to that coach only if it's you (check_student_coach); otherwise an admin picks one.
+// Only an admin resumes (a coach no longer sees an inactive student); it gives them back to that coach if they are
+// still a coach (check_student_coach), otherwise the admin picks one.
 function trainingCardHTML(s, coaches, edit = true) {
   const done = s.training_ended_at, p = pro(s.pronouns);
   // Never invited: nothing of theirs to archive, so they can be deleted while still active (delete_student() agrees).
   const fresh = !s.user_id && !s.invited_at;
-  const back = me.isCoach && !isSelf(s) && endedCoach(s, coaches) === me.staffId;
+  const was = done && coaches.find(c => c.staff_id && c.staff_id === endedCoach(s, coaches));
   return `<section class="card" id="trainingCard" data-fold-start>
     <div class="row between"><h2>Coaching Status</h2><span class="tag ${done ? 'danger' : 'ok'}">${done ? 'Inactive' : 'Active'}</span></div>
     ${!edit ? `<p class="hint">${done ? `Coaching ended ${fmtDay(done)}.` : 'Being coached.'} Only ${p.their} coach can change this.</p>`
     : `<p class="hint">${done ? `Coaching ended ${fmtDay(done)}. ${p.Their} plans, goals, and notes are kept, and ${p.they} can still sign in.
-        ${back ? `Resuming makes you ${p.their} coach again.` : me.isAdmin ? `After resuming, pick ${p.their} coach.` : `After resuming, an admin picks ${p.their} coach.`}
+        ${was ? `Resuming makes ${esc(was.name)} ${p.their} coach again, if they still coach.` : `After resuming, pick ${p.their} coach.`}
         Delete ${p.them} only if ${p.they} ${p.v('were', 'was')} added by mistake.`
-      : `When ${p.they} ${p.v('stop', 'stops')} being coached, end coaching here. ${p.They} ${p.v('move', 'moves')} to Inactive on the Students list, ${p.their} current plan becomes a past plan, and ${p.they} ${p.v('have', 'has')} no coach.
+      : `When ${p.they} ${p.v('stop', 'stops')} being coached, end coaching here. ${p.They} ${p.v('move', 'moves')} to Inactive, ${p.their} current plan becomes a past plan, and ${p.they} ${p.v('have', 'has')} no coach.${me.isAdmin ? '' : ` Only admins see inactive students, so ${p.they}'ll leave your Students list.`}
         ${fresh ? `${p.They} ${p.v("haven't", "hasn't")} been invited yet, so you can also delete ${p.them} if ${p.they} ${p.v('were', 'was')} added by mistake.` : ''}`}</p>
     <div class="row"><button type="button" class="${done ? 'primary' : 'ghost'}" data-act="training">${done ? 'Resume Coaching' : 'End Coaching'}</button>
       ${done || fresh ? '<button type="button" class="ghost danger" data-act="del-student">Delete Student</button>' : ''}</div>`}
@@ -495,14 +496,15 @@ function bindTraining(id, s, redraw) {
     e.stopPropagation();   // not the page's own data-act handler
     const done = !s.training_ended_at, btn = e.currentTarget, p = pro(s.pronouns);
     if (done && !await ask({ title: `End Coaching for ${s.first_name}?`, ok: 'End Coaching',
-      body: `<p>${p.They} ${p.v('move', 'moves')} to Inactive, ${p.their} current plan becomes a past plan, ${p.their} next session is cleared, and ${p.they} no longer ${p.v('have', 'has')} a coach. Plans, goals, notes, and past sessions stay, and ${p.they} can still sign in.</p>` })) return;
+      body: `<p>${p.They} ${p.v('move', 'moves')} to Inactive, ${p.their} current plan becomes a past plan, ${p.their} next session is cleared, and ${p.they} no longer ${p.v('have', 'has')} a coach. Plans, goals, notes, and past sessions stay, and ${p.they} can still sign in.</p>
+        ${me.isAdmin ? '' : `<p>Only admins see inactive students, so ${p.they}'ll leave your Students list. An admin can resume coaching.</p>`}` })) return;
     busy(btn, async () => {
       if (done) await logEnded(id, s);
-      must(await sb.from('students').update(done
-        ? { training_ended_at: new Date().toISOString(), next_date: null, next_start: null, next_end: null, next_location: null }
-        : { training_ended_at: null }).eq('id', id));
+      // Ending goes through end_coaching(): the coach can't read the student once their coach is cleared.
+      if (done) must(await sb.rpc('end_coaching', { p_id: id }));
+      else must(await sb.from('students').update({ training_ended_at: null }).eq('id', id));
       flash(done ? `Coaching ended for ${s.first_name}.` : `Coaching resumed for ${s.first_name}.`);
-      redraw();
+      if (done && !me.isAdmin) goTo('#/students'); else redraw();
     });
   });
 }
@@ -588,7 +590,7 @@ const coachNoteItem = (n, edit) => `<div class="note-wrap goal" id="cnote-${n.id
     <strong>${n.session_date ? 'Session on ' + esc(fmtSessionDay(n.session_date)) : 'General Note'}</strong>
     <p>${para(n.body)}</p>
     <div class="note-meta">${esc(n.author_name || 'Coach')} · ${fmtWhen(n.created_at)}${n.edited_at ? ' · Edited ' + fmtWhen(n.edited_at) : ''}</div></div>
-    ${edit || n.author_id === me.user.id ? `<div class="row ex-actions"><button type="button" class="small ghost" data-act="cnote-edit" data-cnote="${n.id}">Edit</button>
+    ${edit ? `<div class="row ex-actions"><button type="button" class="small ghost" data-act="cnote-edit" data-cnote="${n.id}">Edit</button>
     <button type="button" class="small ghost danger" data-act="cnote-delete" data-cnote="${n.id}">Delete</button></div>` : ''}</div>`;
 
 // Days of past sessions with no note, newest first: every one newer than the newest session that has a note
@@ -619,16 +621,16 @@ function coachNotesHTML(notes, s, log, at) {
     ${more ? `<button type="button" class="small ghost" data-cnote-more aria-expanded="false">And ${more} More</button>`
       : at.allMissing && missing.length > CNOTE_MISSING_SHOWN ? '<button type="button" class="small ghost" data-cnote-more aria-expanded="true">Show Fewer</button>' : ''}</span>` : '';
   return `<div class="row between"><h2>Coach Notes</h2>${missing.length ? '<span class="tag warn">Needs Note</span>' : ''}</div>
-    <p class="hint">Private to coaches: ${p.they} never ${p.v('see', 'sees')} these. Give a note a session date to keep what came up in that session.</p>
-    ${missing.length === 1 ? `<p class="warn-box" role="status"><strong>The session on ${esc(fmtSessionDay(missing[0]))} is over.</strong>
+    <p class="hint">Private to ${p.their} coach and admins: ${p.they} never ${p.v('see', 'sees')} these.${canCoach(s) ? ' Give a note a session date to keep what came up in that session.' : ''}</p>
+    ${!canCoach(s) ? '' : missing.length === 1 ? `<p class="warn-box" role="status"><strong>The session on ${esc(fmtSessionDay(missing[0]))} is over.</strong>
       Note how it went while it's fresh.${writeUp === missing[0] ? ' Its date is filled in below.' : ''}</p>`
     : missing.length ? `<div class="warn-box" role="status"><strong>${missing.length} sessions have no notes yet.</strong>
       Pick one to fill in its date below, then add its note.${pick}</div>` : ''}
-    <form id="cnoteForm" class="stack" data-save>
+    ${canCoach(s) ? `<form id="cnoteForm" class="stack" data-save>
       <label>Notes${rich(`<textarea name="body" rows="3" maxlength="4000" data-grow required data-need="Write notes first."></textarea>`)}</label>
       ${cnoteDateField(writeUp)}
       <button class="primary">+ Add Notes</button>
-    </form>
+    </form>` : ''}
     ${notes.length ? `<div class="seg" role="radiogroup" aria-label="Show" style="margin:1.1rem 0 .3rem">${CNOTE_FILTERS.map(([k, label]) =>
       `<label><input type="radio" name="cnote_filter" value="${k}"${k === at.filter ? ' checked' : ''}>${label} (${notes.filter(n => cnoteIn(n, k)).length})</label>`).join('')}</div>` : ''}
     ${shown.length ? '<div class="list-head"><span>Notes</span><span class="ex-actions">Actions</span></div>' : ''}

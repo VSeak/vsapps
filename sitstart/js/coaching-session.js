@@ -51,10 +51,10 @@ function bindCoachSession(s, rows, ctx) {
   const past = rows.filter(r => r.submitted_at)
     .sort((a, b) => b.session_date.localeCompare(a.session_date) || b.start_time.localeCompare(a.start_time));
   // Edits that hadn't saved yet when the page was left or reloaded.
-  const kept = canCoach(s) ? opens.filter(c => { const k = csLocal(c.id); return k && Object.assign(c, k); }) : [];
+  const kept = canCoach(s) && !viewAs ? opens.filter(c => { const k = csLocal(c.id); return k && Object.assign(c, k); }) : [];
   for (const r of rows) if (r.submitted_at) csForget(r.id);
   // library is read again on every load, so exercises added on Exercises & Drills since show up.
-  cs = { s, edit: canCoach(s), opens, open: null, past, plan: ctx.plan, ctx, library: null,
+  cs = { s, edit: canCoach(s) && !viewAs, opens, open: null, past, plan: ctx.plan, ctx, library: null,
     at: same ? cs.at : { cur: null, openEx: null, past: { page: 1 }, pastOpen: false }, view: same ? cs.view : { i: 0 } };
   csPick();
   kept.forEach(csChanged);

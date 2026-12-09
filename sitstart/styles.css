@@ -214,6 +214,12 @@ form.unsaved button.primary:not([type="button"]):not(:disabled), .savebar.unsave
   border-top: 2px solid var(--warn); box-shadow: 0 -4px 16px rgba(0,0,0,.12); }
 #unsavedBar[hidden] { display: none; }
 #unsavedBar > span { color: var(--warn); font-weight: 600; min-width: 0; }
+/* View As (view-as.js): who the admin is looking as, stuck under the header while they scroll, with Exit. */
+#viewBar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: .4rem .8rem;
+  flex-wrap: wrap; padding: .55rem 16px; background: var(--deep); color: var(--deep-ink); border-bottom: 3px solid var(--best); }
+#viewBar[hidden] { display: none; }
+#viewBar b { color: var(--best); }
+#viewBar button { background: var(--best); color: var(--best-ink); border: 0; font-weight: 700; }
 body.has-bar main { padding-bottom: 8rem; }
 body.has-bar #flash { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 .card { scroll-margin-top: 1rem; }

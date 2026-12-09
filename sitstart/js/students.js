@@ -47,22 +47,24 @@ async function adminStudents() {
         ${chips ? `<span class="chips">${chips}</span>` : ''}</span></a>`;
   };
   const active = students.filter(s => !s.training_ended_at);
-  // Each tab: [label, its students, what it means, what it says when empty]. No Coach only shows when there are some.
+  // Each tab: [label, its students, what it means, what it says when empty]. A coach only ever reads their own
+  // students (can_coach()); admins read everyone, read only here. No Coach only shows when there are some.
   const tabs = {
-    mine: ['Mine', active.filter(s => s.coach_id && s.coach_id === me.staffId),
-      'Students you coach now. Only you change their plans, goals, and sessions.', 'No students yet. Add your first one.'],
-    none: ['No Coach', active.filter(s => !s.coach_id),
-      'Active students with no coach. Any coach can change them until an admin picks their coach.', ''],
-    others: ['Others', active.filter(s => s.coach_id && s.coach_id !== me.staffId),
-      'Other coaches’ students. You can read their plans and goals, add Coach Notes, and add past sessions you ran.', 'None right now.'],
-    inactive: ['Inactive', students.filter(s => s.training_ended_at),
-      'No longer being coached. Resume Coaching on their page brings them back. You stay their coach only if you were when coaching ended; otherwise an admin picks one.',
-      'No inactive students.'],
+    ...(me.isCoach && { mine: ['Mine', active.filter(s => s.coach_id && s.coach_id === me.staffId),
+      'Students you coach now. Only you and admins see them.', 'No students yet. Add your first one.'] }),
+    ...(me.isAdmin && {
+      none: ['No Coach', active.filter(s => !s.coach_id),
+        'Active students with no coach. Only admins see them until you pick their coach on their user page.', ''],
+      others: [me.isCoach ? 'Others' : 'Coached', active.filter(s => s.coach_id && s.coach_id !== me.staffId),
+        `${me.isCoach ? 'Other coaches’ students' : 'Students with a coach'}. As an admin you can read their pages; only their coach changes them.`, 'None right now.'],
+      inactive: ['Inactive', students.filter(s => s.training_ended_at),
+        'No longer being coached. Only admins see them. Resume Coaching on their user page gives them back to the coach they had, if that coach still coaches.',
+        'No inactive students.'] }),
   };
-  if (!tabs.none[1].length) delete tabs.none;
-  if (!tabs[studentsTab]) studentsTab = 'mine';
-  // Notes from the students you coach (or who have no coach): the ones you reply to.
-  const feed = recent.filter(n => n.session?.plan?.student && canCoach(n.session.plan.student)).slice(0, 8)
+  if (tabs.none && !tabs.none[1].length) delete tabs.none;
+  if (!tabs[studentsTab]) studentsTab = Object.keys(tabs)[0];
+  // Notes from the students you coach: the ones you reply to. Admin-only staff see everyone's.
+  const feed = recent.filter(n => n.session?.plan?.student && (me.isCoach ? canCoach(n.session.plan.student) : true)).slice(0, 8)
     .map(n => noteFeedItem(n, n.session.plan.student.name)).join('');
   const drawTab = () => {
     const [, list, hint, empty] = tabs[studentsTab];
@@ -73,16 +75,16 @@ async function adminStudents() {
 
   view(`${crumbs([['Home', '#/'], ['Students']])}
   <div class="list-page">
-    <div class="page-head"><h1>Students</h1><button type="button" class="fill" id="addStudent">+ Add Student</button></div>
+    <div class="page-head"><h1>Students</h1>${me.isCoach ? '<button type="button" class="fill" id="addStudent">+ Add Student</button>' : ''}</div>
     <div class="stack">
-      <div class="tabs" id="stuTabs" role="tablist" aria-label="Show">${Object.entries(tabs).map(([k, [label, list]]) =>
+      <div class="tabs" id="stuTabs" role="tablist" aria-label="Show"${Object.keys(tabs).length > 1 ? '' : ' hidden'}>${Object.entries(tabs).map(([k, [label, list]]) =>
         `<button type="button" role="tab" data-tab="${k}">${label}<span class="count">${list.length}</span></button>`).join('')}</div>
       <p class="muted" id="tabHint" style="margin:0"></p>
       <div class="people" id="people"></div>
     </div>
     <aside>
       <section class="card feed"><h2>Latest Student Notes</h2>
-        <p class="hint">Newest first, from students you coach. Tap one to reply in the plan.</p>
+        <p class="hint">${me.isCoach ? 'Newest first, from students you coach. Tap one to reply in the plan.' : 'Newest first, from every student.'}</p>
         ${feed || '<p class="muted">No notes yet.</p>'}</section>
     </aside>
   </div>`);
@@ -92,7 +94,7 @@ async function adminStudents() {
     if (b) { studentsTab = b.dataset.tab; drawTab(); }
   };
 
-  $('#addStudent').onclick = async e => {
+  if (me.isCoach) $('#addStudent').onclick = async e => {
     const f = await ask({ title: 'Add a Student', ok: '+ Add Student', body: `<p class="hint">You'll be their coach. Build their plan and add a goal first,
       then add their email and send the invite from their page.</p>
       <div class="stack"><label>First Name<input name="first_name" required data-need="Enter their first name." autocomplete="off"></label>

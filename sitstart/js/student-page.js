@@ -22,12 +22,14 @@ async function adminStudent(id, again = false) {
   if (!s) { location.hash = '#/students'; return; }
   // Their sessions in order: one that ended since the last visit goes to Session History and the one after it
   // becomes the Next Session. Their coach's visit saves that; anyone else just sees it that way.
-  if (applySchedule(s, ups) && canCoach(s) && !s.training_ended_at) {
+  if (applySchedule(s, ups) && canCoach(s) && !viewAs && !s.training_ended_at) {
     try { await settleSessions(id, s, log); } catch (e) { flash(msgOf(e), 'error'); }
     if (t !== navToken) return;
   }
   // Your own student page: as your students see theirs.
   if (isSelf(s)) return redirect('#/me');
+  // View As a coach: only that coach's own students.
+  if (viewAs && !canCoach(s)) return redirect('#/students');
   s.plans.sort((a, b) => (b.active - a.active) || b.updated_at.localeCompare(a.updated_at));
   sortGoals(s.goals);
   sortCoachNotes(cnotes);
@@ -45,14 +47,15 @@ async function adminStudent(id, again = false) {
     const [shown, at] = pageOf(notes, page, SNOTES_PAGE);
     return shown.map(n => noteFeedItem(n)).join('') + pagerHTML(at, notes.length, SNOTES_PAGE);
   };
-  const status = s.training_ended_at ? 'Inactive' : edit ? (coach ? 'My Student · Active' : 'No Coach · Active') : `Coached by ${esc(coach?.name || 'another coach')}`;
+  const status = s.training_ended_at ? 'Inactive' : edit ? 'My Student · Active' : coach ? `Coached by ${esc(coach.name)}` : 'No Coach · Active';
   const stat = (label, n, id = '') => `<div class="stat"><span class="stat-l">${label}</span><span class="stat-v"${id ? ` id="${id}"` : ''}>${n}</span></div>`;
 
   view(`${crumbs([['Home', '#/'], ['Students', '#/students'], [s.name]])}
   <div class="page-head"><div><span class="eyebrow">${status}</span><h1>${namePro(s.name, s.pronouns)}</h1></div>
     <div class="stats head-stats">${stat('Sessions', historyOf(log, s).length)}${stat('Goals', s.goals.filter(g => g.status === 'current').length, 'statGoals')}${stat('Notes', notes.length)}</div></div>
-  ${edit ? '' : `<p class="alert">${esc(s.first_name)} is coached by ${esc(coach?.name || 'another coach')}. You can read everything here,
-    add Coach Notes and add past sessions you ran. Only ${p.their} coach can change the rest.</p>`}
+  ${edit ? '' : `<p class="alert">${s.training_ended_at ? `Coaching has ended for ${esc(s.first_name)}.` : coach ? `${esc(s.first_name)} is coached by ${esc(coach.name)}.`
+    : `${esc(s.first_name)} has no coach yet.`} As an admin you can read everything here; only ${p.their} coach changes it.
+    ${p.Their} sessions, coach, and coaching status are on <a href="#/user/${id}">${p.their} user page</a>.</p>`}
   <div class="grid2 phone-order" data-folds="student">
     <div>
       <section class="card" id="planCard">
@@ -73,7 +76,7 @@ async function adminStudent(id, again = false) {
     </div>
     <aside>
       ${nextCardHTML(s, edit, false, edit)}
-      ${edit && s.coach_id && !s.training_ended_at ? msgCardHTML('#/student/' + id + '/messages', `Text ${esc(s.first_name)} between sessions.`, id) : ''}
+      ${edit && !viewAs && s.coach_id && !s.training_ended_at ? msgCardHTML('#/student/' + id + '/messages', `Text ${esc(s.first_name)} between sessions.`, id) : ''}
       <section class="card goals-card" id="goalsCard"></section>
       ${coachLogCardHTML(s, logs)}
       <div class="card-group">
@@ -214,6 +217,7 @@ async function adminStudent(id, again = false) {
     // Which sessions need notes decides what a new coaching session is for.
     if (cs?.s === s && !cs.open) renderCoachSession();
     const form = $('#cnoteForm');
+    if (form) {
     if (typed) {
       form.elements.body.value = typed[0];
       if (typed[1] !== false) form.elements.session_date.value = typed[1];
@@ -231,6 +235,7 @@ async function adminStudent(id, again = false) {
         flash('Note added.');
       });
     };
+    }
     card.querySelector('.seg')?.addEventListener('change', e => { Object.assign(cnoteAt, { filter: e.target.value, page: 1, spot: null }); renderCoachNotes(); });
     // The picked one again (no change event): back to All. A click on a new one comes before its change, so filter is still the old one.
     card.querySelector('.seg')?.addEventListener('click', e => {

@@ -365,13 +365,12 @@ language sql stable security definer set search_path = '' as $$
   );
 $$;
 
--- True when the signed-in coach may change this student: they are the student's coach, or the student has none.
--- Never for themselves. Other coaches can only read.
+-- True when the signed-in coach is this student's coach right now: the only coach who reads or changes them.
+-- Never for themselves. Students with no coach, other coaches' and inactive students are for admins only.
 create function public.can_coach(p uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.is_coach() and exists (
-    select 1 from public.students
-    where id = p and (coach_id is null or coach_id = public.my_staff_id())
+    select 1 from public.students where id = p and coach_id = public.my_staff_id()
   ) and not public.is_self(p);
 $$;
 
@@ -593,23 +592,29 @@ grant select, insert, update, delete
 
 -- Helpers that don't depend on the row are wrapped in (select ...), so Postgres runs them once per query instead of
 -- once per row. Calls that take a column, like can_coach(student_id), have to run per row.
+-- A coach reads and changes only the students they coach right now (can_coach); admins read everything but change
+-- only students' rows and sessions (migration 2026-12-09-own-students-only.sql). Messages stay private (section 3b).
 create policy "admin: everything" on public.staff for all to authenticated
   using ((select public.is_admin())) with check ((select public.is_admin()));
 create policy "staff: own row" on public.staff for select to authenticated
   using (email = (select lower(auth.jwt() ->> 'email')));
 
-create policy "coach: read" on public.students for select to authenticated using ((select public.is_coach()));
+-- Read on the row's own column, not can_coach(id): a just-added student (insert … returning) isn't visible to a
+-- function yet. Nobody can be their own coach (check_student_coach). End Coaching goes through end_coaching().
+create policy "coach: read own" on public.students for select to authenticated
+  using ((select public.is_coach()) and coach_id = (select public.my_staff_id()));
 create policy "coach: add" on public.students for insert to authenticated with check ((select public.is_coach()));
 create policy "coach: change own" on public.students for update to authenticated
   using (public.can_coach(id))
-  with check ((select public.is_coach()) and (coach_id is null or coach_id = (select public.my_staff_id())));
+  with check ((select public.is_coach()) and coach_id = (select public.my_staff_id()));
 create policy "coach: delete own" on public.students for delete to authenticated using (public.can_coach(id));
 create policy "admin: students" on public.students for all to authenticated
   using ((select public.is_admin())) with check ((select public.is_admin()));
 create policy "student: own row" on public.students for select to authenticated
   using (user_id = (select auth.uid()));
 
-create policy "coach: read" on public.plans for select to authenticated using ((select public.is_coach()));
+create policy "coach: read" on public.plans for select to authenticated using (public.can_coach(student_id));
+create policy "admin: read" on public.plans for select to authenticated using ((select public.is_admin()));
 create policy "coach: add" on public.plans for insert to authenticated with check (public.can_coach(student_id));
 create policy "coach: change" on public.plans for update to authenticated
   using (public.can_coach(student_id)) with check (public.can_coach(student_id));
@@ -617,7 +622,8 @@ create policy "coach: delete" on public.plans for delete to authenticated using 
 create policy "student: own plans" on public.plans for select to authenticated
   using (student_id = (select public.my_student_id()));
 
-create policy "coach: read" on public.sessions for select to authenticated using ((select public.is_coach()));
+create policy "coach: read" on public.sessions for select to authenticated using (public.can_coach_plan(plan_id));
+create policy "admin: read" on public.sessions for select to authenticated using ((select public.is_admin()));
 create policy "coach: add" on public.sessions for insert to authenticated with check (public.can_coach_plan(plan_id));
 create policy "coach: change" on public.sessions for update to authenticated
   using (public.can_coach_plan(plan_id)) with check (public.can_coach_plan(plan_id));
@@ -625,7 +631,8 @@ create policy "coach: delete" on public.sessions for delete to authenticated usi
 create policy "student: own sessions" on public.sessions for select to authenticated
   using (public.owns_plan(plan_id));
 
-create policy "coach: read" on public.notes for select to authenticated using ((select public.is_coach()));
+create policy "coach: read" on public.notes for select to authenticated using (public.can_coach_session(session_id));
+create policy "admin: read" on public.notes for select to authenticated using ((select public.is_admin()));
 create policy "coach: reply" on public.notes for insert to authenticated
   with check (from_coach and author_id = (select auth.uid()) and public.can_coach_session(session_id));
 create policy "coach: delete" on public.notes for delete to authenticated using (public.can_coach_session(session_id));
@@ -638,7 +645,8 @@ create policy "author: edit own notes" on public.notes for update to authenticat
 create policy "student: delete own notes" on public.notes for delete to authenticated
   using (author_id = (select auth.uid()) and not from_coach);
 
-create policy "coach: read" on public.goals for select to authenticated using ((select public.is_coach()));
+create policy "coach: read" on public.goals for select to authenticated using (public.can_coach(student_id));
+create policy "admin: read" on public.goals for select to authenticated using ((select public.is_admin()));
 create policy "coach: add" on public.goals for insert to authenticated with check (public.can_coach(student_id));
 create policy "coach: change" on public.goals for update to authenticated
   using (public.can_coach(student_id)) with check (public.can_coach(student_id));
@@ -646,19 +654,20 @@ create policy "coach: delete" on public.goals for delete to authenticated using 
 create policy "student: own goals" on public.goals for select to authenticated
   using (student_id = (select public.my_student_id()) and status <> 'archived');
 
-create policy "coach: read" on public.coach_notes for select to authenticated
-  using ((select public.is_coach()) and not public.is_self(student_id));
-create policy "coach: add" on public.coach_notes for insert to authenticated
-  with check ((select public.is_coach()) and not public.is_self(student_id));
+-- Coach Notes: the student's coach reads, adds, edits and deletes them (an earlier coach's too); admins read them.
+-- Never about yourself (can_coach and the admin rule both check).
+create policy "coach: read" on public.coach_notes for select to authenticated using (public.can_coach(student_id));
+create policy "coach: add" on public.coach_notes for insert to authenticated with check (public.can_coach(student_id));
 create policy "coach: change" on public.coach_notes for update to authenticated
-  using ((select public.is_coach()) and not public.is_self(student_id) and (author_id = (select auth.uid()) or public.can_coach(student_id)))
-  with check ((select public.is_coach()) and not public.is_self(student_id));
-create policy "coach: delete" on public.coach_notes for delete to authenticated
-  using ((select public.is_coach()) and not public.is_self(student_id) and (author_id = (select auth.uid()) or public.can_coach(student_id)));
+  using (public.can_coach(student_id)) with check (public.can_coach(student_id));
+create policy "coach: delete" on public.coach_notes for delete to authenticated using (public.can_coach(student_id));
+create policy "admin: read" on public.coach_notes for select to authenticated
+  using ((select public.is_admin()) and not public.is_self(student_id));
 
-create policy "staff: read" on public.session_history for select to authenticated using ((select public.is_coach()) or (select public.is_admin()));
+create policy "staff: read" on public.session_history for select to authenticated
+  using ((select public.is_admin()) or public.can_coach(student_id));
 create policy "staff: add" on public.session_history for insert to authenticated
-  with check ((select public.is_admin()) or ((select public.is_coach()) and not public.is_self(student_id)));
+  with check ((select public.is_admin()) or public.can_coach(student_id));
 create policy "staff: change" on public.session_history for update to authenticated
   using ((select public.is_admin()) or public.can_coach(student_id)) with check ((select public.is_admin()) or public.can_coach(student_id));
 create policy "staff: delete" on public.session_history for delete to authenticated
@@ -669,7 +678,8 @@ create policy "student: own history" on public.session_history for select to aut
 -- Like the Next Session: staff read them, the student's coach or an admin changes them, the student reads their own.
 alter table public.upcoming_sessions enable row level security;
 grant select, insert, update, delete on public.upcoming_sessions to authenticated;
-create policy "staff: read" on public.upcoming_sessions for select to authenticated using ((select public.is_coach()) or (select public.is_admin()));
+create policy "staff: read" on public.upcoming_sessions for select to authenticated
+  using ((select public.is_admin()) or public.can_coach(student_id));
 create policy "staff: add" on public.upcoming_sessions for insert to authenticated
   with check ((select public.is_admin()) or public.can_coach(student_id));
 create policy "staff: change" on public.upcoming_sessions for update to authenticated
@@ -693,7 +703,7 @@ create policy "staff: update" on public.log_fields for update to authenticated
 create policy "staff: delete" on public.log_fields for delete to authenticated
   using ((select public.is_coach()) or (select public.is_admin()));
 
--- Training Log: only the student adds, changes or deletes their logs; every coach reads them (like plans).
+-- Training Log: only the student adds, changes or deletes their logs; their coach and admins read them (like plans).
 create policy "student: own logs" on public.exercise_logs for select to authenticated
   using (student_id = (select public.my_student_id()));
 create policy "student: add" on public.exercise_logs for insert to authenticated
@@ -703,12 +713,14 @@ create policy "student: change" on public.exercise_logs for update to authentica
   with check (student_id = (select public.my_student_id()) and (session_id is null or public.my_session_has(session_id, exercise_key)));
 create policy "student: delete" on public.exercise_logs for delete to authenticated
   using (student_id = (select public.my_student_id()));
-create policy "coach: read" on public.exercise_logs for select to authenticated
-  using ((select public.is_coach()));
+create policy "coach: read" on public.exercise_logs for select to authenticated using (public.can_coach(student_id));
+create policy "admin: read" on public.exercise_logs for select to authenticated using ((select public.is_admin()));
 
--- Coaching Sessions: every coach reads them (not about themselves); only the student's coach adds, changes or deletes an open one.
-create policy "coach: read" on public.coaching_sessions for select to authenticated
-  using ((select public.is_coach()) and not public.is_self(student_id));
+-- Coaching Sessions: the student's coach reads them and adds, changes or deletes an open one; admins read them
+-- (not about themselves).
+create policy "coach: read" on public.coaching_sessions for select to authenticated using (public.can_coach(student_id));
+create policy "admin: read" on public.coaching_sessions for select to authenticated
+  using ((select public.is_admin()) and not public.is_self(student_id));
 create policy "coach: add" on public.coaching_sessions for insert to authenticated
   with check (public.can_coach(student_id) and submitted_at is null);
 create policy "coach: change" on public.coaching_sessions for update to authenticated
@@ -1120,10 +1132,10 @@ end;
 $$;
 
 -- A student can be invited once they have a saved plan (one with a title) and a goal.
--- Security definer so admins, who can't read plans or goals, can check it too.
+-- Asked by the Users page; the student's coach and admins only.
 create function public.student_ready(p_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select (public.is_coach() or public.is_admin())
+  select (public.is_admin() or public.can_coach(p_id))
     and exists (select 1 from public.plans where student_id = p_id and title <> '')
     and exists (select 1 from public.goals where student_id = p_id);
 $$;
@@ -1147,10 +1159,12 @@ alter table public.student_coaches enable row level security;
 
 -- A new student gets the coach who added them (unless it's themselves). After that only an admin can
 -- change the coach (the SQL Editor, with no signed-in user, can too). Ending coaching leaves them with
--- no coach and no current plan; resuming gives them back the coach they had then, if that coach is the one
--- resuming. Nobody can be their own coach.
+-- no coach and no current plan; only an admin resumes it (a coach no longer sees an inactive student), which gives
+-- them back the coach they had then, if that coach is still an active coach. Nobody can be their own coach.
 create function public.check_student_coach() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  back uuid;
 begin
   if tg_op = 'INSERT' and new.coach_id is null and public.is_coach()
      and new.email is distinct from lower(auth.jwt() ->> 'email') then
@@ -1163,12 +1177,16 @@ begin
       update public.plans set active = false where student_id = new.id and active;
       return new;
     end if;
-    if new.coach_id is null and old.coach_id is null and public.is_coach() and not public.is_self(new.id)
-       and exists (select 1 from public.student_coaches c
-                   where c.student_id = new.id and c.staff_id = public.my_staff_id()
-                     and c.ended_at between old.training_ended_at - interval '5 minutes'
-                                        and old.training_ended_at + interval '5 minutes') then
-      new.coach_id := public.my_staff_id();
+    if auth.uid() is not null and not public.is_admin() then
+      raise exception 'Only an admin can resume coaching.';
+    end if;
+    if new.coach_id is null and old.coach_id is null then
+      select c.staff_id into back from public.student_coaches c
+        join public.staff s on s.id = c.staff_id and 'coach' = any (s.roles) and s.deactivated_at is null
+        where c.student_id = new.id and s.email is distinct from new.email
+          and c.ended_at between old.training_ended_at - interval '5 minutes' and old.training_ended_at + interval '5 minutes'
+        order by c.ended_at desc limit 1;
+      new.coach_id := back;
       return new;
     end if;
   end if;
@@ -1222,7 +1240,7 @@ language sql stable security definer set search_path = '' as $$
   where 'coach' = any (s.roles) and s.deactivated_at is null and (public.is_coach() or public.is_admin());
 $$;
 
--- A student's current coach and past coaches, newest first. For staff, or the
+-- A student's current coach and past coaches, newest first. For admins, the student's coach, or the
 -- student themselves (students can't read the staff table).
 create function public.coaches_of(p_id uuid)
 returns table (staff_id uuid, name text, is_current boolean, started_at timestamptz, ended_at timestamptz)
@@ -1233,9 +1251,39 @@ language sql stable security definer set search_path = '' as $$
   join public.students st on st.id = c.student_id
   left join public.staff s on s.id = c.staff_id
   where c.student_id = p_id
-    and (public.is_coach() or public.is_admin() or p_id = public.my_student_id())
+    and (public.is_admin() or public.can_coach(p_id) or p_id = public.my_student_id())
   order by 3 desc, coalesce(c.ended_at, c.started_at) desc;
 $$;
+
+-- End Coaching. A function because the coach can't read the student once their coach is cleared, and Postgres checks
+-- an updated row against the read rules. Clears the next session too (the page logs it first if it has ended).
+create function public.end_coaching(p_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not (public.is_admin() or public.can_coach(p_id)) then
+    raise exception 'Only their coach or an admin can end coaching.';
+  end if;
+  update public.students
+    set training_ended_at = now(), next_date = null, next_start = null, next_end = null, next_location = null
+    where id = p_id and training_ended_at is null;
+end;
+$$;
+revoke execute on function public.end_coaching(uuid) from public, anon;
+grant execute on function public.end_coaching(uuid) to authenticated;
+
+-- The students a coach has message threads with, plus the ones they coach now: just what the inbox and a thread
+-- need (name, pronouns, coach), so an earlier coach still sees who an old conversation was with.
+create function public.my_thread_students()
+returns table (id uuid, first_name text, name text, pronouns text, email text, coach_id uuid, training_ended_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select s.id, s.first_name, s.name, s.pronouns, s.email, s.coach_id, s.training_ended_at
+  from public.students s
+  where public.is_coach() and (s.coach_id = public.my_staff_id()
+    or exists (select 1 from public.messages m where m.student_id = s.id and m.coach_id = public.my_staff_id()))
+  order by s.name;
+$$;
+revoke execute on function public.my_thread_students() from public, anon;
+grant execute on function public.my_thread_students() to authenticated;
 
 
 -- Submit a coaching session: the Coach Note (p_note, written by the page), the Session History row and submitted_at,

@@ -187,7 +187,7 @@ async function adminUser(id, again = false) {
   if (!u) { location.hash = '#/users'; return; }
   const staff = u.kind === 'staff', table = staff ? 'staff' : 'students';
   const mine = isMine(u), active = !!u.last_sign_in_at, off = !!u.deactivated_at, p = pro(u.pronouns);
-  // Admins can't read plans or goals, so ask the database whether a student is ready for the invite.
+  // Whether a student is ready for the invite (a saved plan and a goal), asked of the database in one call.
   const ready = staff || active || await sb.rpc('student_ready', { p_id: id }).then(must);
   // Students: their row (coach and next session), who could coach them, past coaches and past sessions.
   // Staff: the students they coach. twin: the same person's other record (a staff member who is also a student).
@@ -232,7 +232,7 @@ async function adminUser(id, again = false) {
   const coachCard = `<section class="card${pickCoach ? ' overdue' : ''}" id="coachCard"${pickCoach ? '' : ' data-fold-start'}>
       <div class="row between"><h2>${pickCoach ? 'Pick a Coach' : 'Coach'}</h2>${pickCoach ? '<span class="tag warn">Waiting on You</span>'
         : `<span class="fold-sum">${esc(coaches.find(c => c.is_current)?.name || 'None')}</span>`}</div>
-      <p class="hint">${pickCoach ? `${esc(u.first_name || title)} has no coach. Until you pick one, any coach can change ${p.their} plans and goals.`
+      <p class="hint">${pickCoach ? `${esc(u.first_name || title)} has no coach. Until you pick one, only admins see ${p.them}.`
         : `${p.They} ${p.v('see', 'sees')} ${p.their} current coach and past coaches on ${p.their} page.`}</p>
       <form id="coachForm" class="stack" data-save>
         <label>Current Coach<select name="coach_id">
@@ -244,10 +244,15 @@ async function adminUser(id, again = false) {
       ${coachesHTML(coaches.filter(c => !c.is_current))}
     </section>`;
 
+  // View As (view-as.js, read only): a student as they see their pages, or an active coach as they see theirs.
+  // Not yourself, as either.
+  const viewAsKind = !staff ? (u.email && u.email === me.user.email?.toLowerCase() ? null : 'student')
+    : u.roles.includes('coach') && !off && !mine ? 'coach' : null;
   view(`${crumbs([['Home', '#/'], ['Users', '#/users'], [title]])}
   <div class="page-head"><div><span class="eyebrow">${esc(status)}</span><h1>${namePro(title, u.pronouns)}</h1>
     <span class="chips">${sortRoles(u.roles).map(r => `<span class="chip${r === 'student' ? '' : ' role'}">${esc(ROLE_LABEL[r] || r)}</span>`).join('')}
-      ${pickCoach ? '<span class="chip warn">No Coach</span>' : ''}</span></div></div>
+      ${pickCoach ? '<span class="chip warn">No Coach</span>' : ''}</span></div>${viewAsKind
+      ? `<button type="button" id="viewAsBtn">View As ${viewAsKind === 'student' ? 'Student' : 'Coach'}</button>` : ''}</div>
   <div class="grid2 phone-order" data-folds="user">
     <div>
     ${staff ? `<section class="card" id="rolesCard"><h2>Roles</h2>
@@ -266,8 +271,8 @@ async function adminUser(id, again = false) {
     </div>
     <aside>
     <div class="card-group">
-      ${staff ? '' : `${me.isCoach ? `<a class="card group-link" href="#/student/${u.id}"><span class="row between"><h2>Student Page</h2>
-        <span class="muted">Plans, goals, notes ›</span></span></a>` : ''}
+      ${staff ? '' : `<a class="card group-link" href="#/student/${u.id}"><span class="row between"><h2>Student Page</h2>
+        <span class="muted">Plans, goals, notes ›</span></span></a>
         ${historyCardHTML(stu)}${pickCoach ? '' : coachCard}${trainingCardHTML(stu, coaches)}`}
       ${details}
       ${accountCardStart(active || off, u.invited_at, u.first_name || title, p, lastIn || (u.invited_at ? 'Invited' : ''))}
@@ -299,6 +304,10 @@ async function adminUser(id, again = false) {
     </aside>
   </div>`, { keepScroll: again });
   if (restore) restore();
+  $('#viewAsBtn')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (await okToLeave()) busy(btn, () => startViewAs(viewAsKind, id));
+  });
   if (!staff) bindTraining(id, stu, () => adminUser(id, true));
   if (!staff) bindSessions(id, stu, { log, page: 1 });
   if (!ready) gateInvite(me.isCoach

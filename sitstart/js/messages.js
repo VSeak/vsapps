@@ -15,7 +15,7 @@ let msgCtx = null;                   // the open thread: { sid, own, name, list,
 
 // Where the header's Messages button goes: a coach's inbox, a student's own thread (under My Training for staff who
 // are also students but don't coach), or nowhere for admin-only staff.
-const msgHome = () => !me ? null : me.isCoach ? '#/messages' : me.isStaff ? (me.student ? '#/me/messages' : null)
+const msgHome = () => !me || viewAs ? null : me.isCoach ? '#/messages' : me.isStaff ? (me.student ? '#/me/messages' : null)
   : me.student ? '#/messages' : null;
 const myThread = () => me.isStaff ? '#/me/messages' : '#/messages';
 const msgCount = () => msgNew.mine + Object.values(msgNew.students).reduce((a, b) => a + b, 0);
@@ -299,7 +299,8 @@ async function msgThread(sid, fromStudent = false, pick) {
   // The thread to read is known before the student's row arrives, bar a coach change since sign-in (then read again).
   const guess = !own ? me.staffId : pick !== undefined ? pick : me.student.coach_id || null;
   const [s, first, threads, coaches] = await Promise.all([
-    sb.from('students').select('*').eq('id', sid).maybeSingle().then(must),
+    // A coach can't read a student they no longer coach, but keeps their own old thread: my_thread_students() names it.
+    (own ? sb.from('students').select('*') : sb.rpc('my_thread_students')).eq('id', sid).maybeSingle().then(must),
     msgFetch(sid, guess),
     own ? sb.rpc('message_threads', { p_student: sid }).then(must) : [],
     own ? sb.rpc('coaches_of', { p_id: sid }).then(must) : [],
@@ -415,7 +416,7 @@ async function adminMessages(again = false) {
   const t = again ? navToken : ++navToken;
   if (!again) view(loading);
   const [students, rows] = await Promise.all([
-    sb.from('students').select('id,name,pronouns,email,coach_id,training_ended_at').order('name').then(must),
+    sb.rpc('my_thread_students').then(must),   // their students and anyone they have an old thread with
     sb.from('messages').select('student_id,from_coach,author_id,body,created_at').order('created_at', { ascending: false }).limit(MSG_INBOX).then(must),
   ]);
   if (t !== navToken || (again && !$('#msgInbox'))) return;

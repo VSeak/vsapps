@@ -7,12 +7,13 @@ async function boot() {
     return;
   }
   sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { flowType: 'implicit' }, global: { fetch: skewFetch } });
+  guardViewAs(sb);   // View As (view-as.js) can't save anything
   mailer = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
     auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'mailer' },
   });
   sb.auth.onAuthStateChange(event => {
     if (event === 'PASSWORD_RECOVERY') wantsPassword = true;
-    if (event === 'SIGNED_OUT' && me) { me = null; dirty = false; msgStop(); setTimeout(route); }
+    if (event === 'SIGNED_OUT' && me) { endViewAs(false); me = null; dirty = false; msgStop(); setTimeout(route); }
   });
 
   const { data: { session } } = await sb.auth.getSession();   // also reads a link's token from the URL
@@ -80,10 +81,10 @@ async function loadMe(user) {
   msgStart();   // unread messages, live updates and this device's notifications (messages.js)
 }
 
-// A coach changes a student (plans, goals, details, next session, replies) only as their current coach, or when
-// they have no coach. Never themselves. Other coaches can read, add Coach Notes and log past sessions (can_coach()).
+// A coach sees and changes only the students they coach right now, never themselves (can_coach()). Admins read every
+// student, read only on the coach pages (they change details, sessions and the coach on #/user/<id>).
 const isSelf = s => !!me.student && s.id === me.student.id || !!s.email && s.email === me.user.email?.toLowerCase();
-const canCoach = s => me.isCoach && (!s.coach_id || s.coach_id === me.staffId) && !isSelf(s);
+const canCoach = s => me.isCoach && !!s.coach_id && s.coach_id === me.staffId && !isSelf(s);
 
 
 // Unsaved edits: the plan editor's draft (dirty), or a form field changed from how the page drew it.
@@ -241,14 +242,17 @@ function route() {
   if (!me) return viewLogin();
   if (wantsPassword || (!me.isStaff && !me.user.user_metadata?.password_set)) return viewSetPassword();
   const [, page, id, sub] = location.hash.split('/');
+  // View As leaves Messages out: threads stay private to the student and their coach.
+  if (viewAs && location.hash.includes('messages')) return redirect('#/');
   // Staff who are also students: #/me is their own student home. Their own plans and student page open as the
   // student sees them (adminPlan, adminStudent), never as a coach.
   const go = me.isStaff
     ? (me.student && page === 'me' ? (id === 'messages' ? msgThread(me.student.id) : studentHome())
       : me.isCoach && page === 'messages' ? (id ? msgThread(id) : adminMessages())
       : me.student && !me.isCoach && page === 'plan' && id ? studentPlan(id)
-      : me.isCoach && page === 'students' ? adminStudents() : me.isCoach && page === 'student' && id ? (sub === 'messages' ? msgThread(id, true) : adminStudent(id))
-      : me.isCoach && page === 'plan' && id ? adminPlan(id, sub)
+      : (me.isCoach || me.isAdmin) && page === 'students' ? adminStudents()
+      : (me.isCoach || me.isAdmin) && page === 'student' && id ? (sub === 'messages' && me.isCoach ? msgThread(id, true) : adminStudent(id))
+      : (me.isCoach || me.isAdmin) && page === 'plan' && id ? adminPlan(id, sub)
       : (me.isCoach || me.isAdmin) && page === 'exercises' ? adminExercises()
       : me.isAdmin && page === 'users' ? adminUsers() : me.isAdmin && page === 'user' && id ? adminUser(id) : adminHome())
     : !me.student ? viewNoAccess()
@@ -269,6 +273,7 @@ function showError(e) {
 
 $('#signOut').onclick = async () => {
   if (!await okToLeave(true)) return;
+  endViewAs(false);
   await pushOff(false).catch(() => {});   // this device stops getting their notifications
   await sb.auth.signOut();
   me = null;
@@ -372,14 +377,15 @@ function viewNoAccess() {
 // roles says who sees the tile (route() checks it too): coaches get the coaching pages, admins the Users page, and
 // staff who are also students (role 'student', from me.student) their own training.
 const ADMIN_PAGES = [
-  { href: '#/students', title: 'Students', roles: ['coach'], blurb: 'Plans, goals, sessions, and invites.',
+  // Coaches count their own active students; admin-only staff every active student.
+  { href: '#/students', title: 'Students', roles: ['coach', 'admin'], blurb: 'Plans, goals, sessions, and invites.',
     stat: async () => {
-      const { count, error } = await sb.from('students').select('id', { count: 'exact', head: true })
-        .is('training_ended_at', null).eq('coach_id', me.staffId);
+      const q = sb.from('students').select('id', { count: 'exact', head: true }).is('training_ended_at', null);
+      const { count, error } = await (me.isCoach ? q.eq('coach_id', me.staffId) : q);
       if (error) throw error;
       return count;
     } },
-  { href: '#/messages', title: 'Messages', roles: ['coach'], blurb: 'Text with your students between sessions. The number is how many you haven’t read.',
+  { href: '#/messages', title: 'Messages', roles: ['coach'], noView: true, blurb: 'Text with your students between sessions. The number is how many you haven’t read.',
     stat: async () => { await loadUnread(); return msgCount(); } },
   { href: '#/exercises', title: 'Exercises & Drills', roles: ['coach', 'admin'], blurb: 'What plans pick from, with their usual sets, reps, and rest.',
     stat: async () => {
@@ -391,7 +397,8 @@ const ADMIN_PAGES = [
     stat: async () => (await sb.rpc('list_users').select('id').then(must)).length },
   { href: '#/me', title: 'View My Training', roles: ['student'], blurb: 'Your own plans and goals.' },
   // Not a page: opens the Hang Timer, empty, for the coach's own training (the user asked).
-  { href: '#/', timer: true, title: 'Hang Timer', roles: ['coach', 'admin', 'student'], blurb: 'Time your own hangs and rests.' },
+  // noView: left out in View As (private threads; the admin's own saved timers).
+  { href: '#/', timer: true, noView: true, title: 'Hang Timer', roles: ['coach', 'admin', 'student'], blurb: 'Time your own hangs and rests.' },
 ];
 
 const ICON_ARROW = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
@@ -439,7 +446,7 @@ async function homeNeeds() {
 async function adminHome() {
   const t = ++navToken;
   const mine = me.student ? [...me.roles, 'student'] : me.roles;
-  const pages = ADMIN_PAGES.filter(p => p.roles.some(r => mine.includes(r)));
+  const pages = ADMIN_PAGES.filter(p => p.roles.some(r => mine.includes(r)) && !(viewAs && p.noView));
   view(loading);
   const { items, upcoming, coaching } = await homeNeeds();
   if (t !== navToken) return;
@@ -454,7 +461,7 @@ async function adminHome() {
       <span>${coaching ? 'Every student is invited and has a next session, and every session has a note.' : "You're not coaching anyone at the moment."}</span></div></div>` : '';
   const coming = !me.isCoach ? '' : `<span class="eyebrow">Coming Up</span>${upcoming.length ? upcoming.map(up).join('')
     : `<div class="none-up">${ICON_CAL}<div><b>No sessions coming up</b><span>${coaching ? 'Set a next session on a student’s page.'
-      : 'Add a student, or pick up a No Coach student, to get started.'}</span></div>${coaching ? '' : '<a class="fill" href="#/students">+ Add Student</a>'}</div>`}`;
+      : 'Add a student to get started, or ask an admin to make you their coach.'}</span></div>${coaching ? '' : '<a class="fill" href="#/students">+ Add Student</a>'}</div>`}`;
   view(`<h1 class="hey">Welcome${name},<span> ${n ? `${n} ${n === 1 ? 'thing needs' : 'things need'} your attention.` : "you're all caught up."}</span></h1>
     <div class="home-grid">
       ${n || me.isCoach ? `<section class="needs">${n ? `<div class="row between"><span class="eyebrow">Needs Attention</span><span class="pill">${n}</span></div>

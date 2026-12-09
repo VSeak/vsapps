@@ -102,7 +102,7 @@ const myTop = () => me.isStaff ? `${crumbs([['Home', '#/'], ['My Training']])}<h
 // The student home: the plan beside the next session, goals and the rest. On a phone it is one column,
 // in the order set in styles.css (next session, goals, plan, past plans, then the rest).
 const stuGrid = (main, { next, goals, history, coaches }) => `<div class="stu-grid"><div class="stu-main">${main}</div>
-  <aside class="stu-side">${nextSessionAlert(next)}${me.student?.coach_id ? msgCardHTML(myThread(), 'Text your coach between sessions.', 'mine')
+  <aside class="stu-side">${nextSessionAlert(next)}${viewAs ? '' : me.student?.coach_id ? msgCardHTML(myThread(), 'Text your coach between sessions.', 'mine')
     : msgCardHTML(myThread(), "You don't have a coach right now, so there's nobody to message.", 'mine', true)}${goalHTML(goals)}${myLogCardHTML()}${achievedHTML(goals)}${history.html}${yourCoachHTML(coaches)}${myDetailsHTML()}</aside></div>`;
 const pastPlansHTML = plans => plans.length ? `<section class="card past-plans"><h2>Past Plans</h2>
   <p class="hint">Your past plans, kept so you can look back.</p><ul class="list">${planLinks(plans)}</ul></section>` : '';
@@ -110,7 +110,7 @@ const pastPlansHTML = plans => plans.length ? `<section class="card past-plans">
 // Students change only their own pronouns (update_my_pronouns() in schema.sql), at the bottom of their home page.
 // Their name stays the coach's to change, so the coach always knows who they are.
 // Staff who are also students don't get it: their pronouns are on their staff details.
-const myDetailsHTML = () => me.isStaff ? '' : `<section class="card" id="myDetails"><h2>Your Pronouns</h2>
+const myDetailsHTML = () => me.isStaff || viewAs ? '' : `<section class="card" id="myDetails"><h2>Your Pronouns</h2>
   <p class="hint">Your coach sees these next to your name. To change your name, ask your coach.</p>
   <form id="myForm" class="stack" data-save>
     ${pronounsField(me.student.pronouns, 'Your')}

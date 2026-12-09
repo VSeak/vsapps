@@ -24,6 +24,7 @@ async function adminPlan(id, sid) {
   // Your own plan: as your students see theirs.
   if (isSelf(plan.student)) return studentPlan(id);
   const edit = canCoach(plan.student);
+  if (viewAs && !edit) return redirect('#/students');   // View As a coach: only that coach's own students
   notesCtx = { notes, studentName: plan.student.name, coach: edit, canPost: edit };
   dirty = false;
   // Another coach's student: read only.
