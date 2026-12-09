@@ -1,5 +1,5 @@
 -- Kiddo Draw: tables, access rules and the shared-login hook.
--- Same Supabase project as Sit Start, Top Out and FIRE: the same logins (auth.users), separate tables (all named xmas_*).
+-- Same Supabase project as Sit Start and FIRE: the same logins (auth.users), separate tables (all named xmas_*).
 -- Only one login gets in: the email in xmas_owner. Every other login signs in and sees no rows.
 -- Run once, after the other apps' schemas: SQL Editor → New query → paste all of this →
 -- change the email in step 5 to yours → Run.
@@ -56,19 +56,18 @@ create policy "owner" on public.xmas_picks for all to authenticated
   using ((select public.xmas_is_owner())) with check ((select public.xmas_is_owner()));
 
 -- 3. Shared logins -----------------------------------------------------------
--- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. Top Out's and FIRE's schemas also
--- replace it; this one checks all three other apps' tables. Keep every check if any of those schemas is re-run.
+-- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. FIRE's schema also
+-- replaces it; this one checks FIRE's and its own tables (PT Pal's schema adds its own, and runs last). Keep every check if any of those schemas is re-run.
 create or replace function public.login_in_other_app(p_email text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.team_staff where email = lower(trim(p_email)))
-      or exists (select 1 from public.fire_owner where email = lower(trim(p_email)))
+  select exists (select 1 from public.fire_owner where email = lower(trim(p_email)))
       or exists (select 1 from public.xmas_owner where email = lower(trim(p_email)));
 $$;
 revoke execute on function public.login_in_other_app(text) from public, anon, authenticated;
 
 -- 4. Shared error log --------------------------------------------------------
 alter table public.app_errors drop constraint app_errors_app_check;
-alter table public.app_errors add constraint app_errors_app_check check (app in ('sitstart', 'topout', 'fire', 'christmas'));
+alter table public.app_errors add constraint app_errors_app_check check (app in ('sitstart', 'fire', 'christmas'));
 
 -- 5. You ----------------------------------------------------------------------
 -- Change this to the email you sign in to the other apps with (the same one as FIRE).

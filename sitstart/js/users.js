@@ -131,7 +131,7 @@ async function addUserDialog(btn) {
     const { data, error } = await sb.from('staff').insert(row).select('id').single();
     if (error) throw error.code === '23505' ? new Error('Someone on the staff already has that email.') : error;
     // Send the invite before opening their page, so it draws once (with Invited) instead of twice. A login that already
-    // has a password (e.g. from Top Out) gets no invite: they sign in with it. invited_at still marks access as given.
+    // has a password (e.g. from another app here) gets no invite: they sign in with it. invited_at still marks access as given.
     const look = await staffLookup(row.email).catch(() => null);
     const { error: mailError } = look?.has_password ? {} : await sendLink(row.email, row.first_name, true);
     const invitedAt = !mailError && new Date().toISOString();
@@ -371,7 +371,7 @@ async function adminUser(id, again = false) {
       }
       const sent = await sendInvite(email, u.first_name, staff);
       must(await sb.from(table).update({ invited_at: new Date().toISOString() }).eq('id', id));
-      flash(sent ? `Invite sent to ${email}.` : `${u.first_name || email} already ${p.v('have', 'has')} a password (from Top Out), so no email was sent: ${p.they} can sign in now.`);
+      flash(sent ? `Invite sent to ${email}.` : `${u.first_name || email} already ${p.v('have', 'has')} a password (from another app here), so no email was sent: ${p.they} can sign in now.`);
       adminUser(id, e.target);
     });
   };
@@ -432,7 +432,7 @@ async function adminUser(id, again = false) {
   };
 }
 
-// Add User (staff) looks the email up (staff_lookup, admins only): the name and pronouns another app (Top Out) has fill
+// Add User (staff) looks the email up (staff_lookup, admins only): the name and pronouns another app has fill
 // in any empty fields, and a login that already has a password is added with no invite (the OK button says so).
 const staffLookup = email => sb.rpc('staff_lookup', { p_email: email }).then(must).then(r => r[0] || null);
 function watchLookup(form, ok, isStaff) {
@@ -442,7 +442,7 @@ function watchLookup(form, ok, isStaff) {
     if (!isStaff()) return;
     ok.textContent = look?.has_password ? '+ Add Staff' : '+ Add and Send Invite';
     hint.hidden = !look?.first_name && !look?.has_password;
-    hint.textContent = [look?.first_name ? 'Already on Top Out, so their name and pronouns are filled in.' : '',
+    hint.textContent = [look?.first_name ? 'Already in another app here, so their name and pronouns are filled in.' : '',
       look?.has_password ? 'They already have a password, so there’s no invite: they can sign in as soon as you add them.' : ''].join(' ').trim();
   };
   els.email.addEventListener('change', async () => {

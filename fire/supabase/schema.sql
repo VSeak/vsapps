@@ -1,7 +1,7 @@
 -- FIRE: tables, access rules and the shared-login hook.
--- Same Supabase project as Sit Start and Top Out: the same logins (auth.users), separate tables (all named fire_*).
+-- Same Supabase project as Sit Start: the same logins (auth.users), separate tables (all named fire_*).
 -- Only one login gets in: the email in fire_owner. Every other login signs in and sees no rows.
--- Run once, after Sit Start's and Top Out's schemas: SQL Editor → New query → paste all of this →
+-- Run once, after Sit Start's schema: SQL Editor → New query → paste all of this →
 -- change the email in step 5 to yours → Run.
 
 begin;
@@ -213,21 +213,20 @@ create policy "owner" on public.fire_spending for all to authenticated
   using ((select public.fire_is_owner())) with check ((select public.fire_is_owner()));
 
 -- 3. Shared logins -----------------------------------------------------------
--- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. Top Out's schema answers for
--- team_staff; this adds fire_owner, so Sit Start never deletes the FIRE login. Keep both checks if either is re-run.
+-- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. This answers for
+-- fire_owner, so Sit Start never deletes the FIRE login. Kiddo Draw's and PT Pal's schemas replace it again; run theirs after.
 create or replace function public.login_in_other_app(p_email text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.team_staff where email = lower(trim(p_email)))
-      or exists (select 1 from public.fire_owner where email = lower(trim(p_email)));
+  select exists (select 1 from public.fire_owner where email = lower(trim(p_email)));
 $$;
 revoke execute on function public.login_in_other_app(text) from public, anon, authenticated;
 
 -- 4. Shared error log --------------------------------------------------------
 alter table public.app_errors drop constraint app_errors_app_check;
-alter table public.app_errors add constraint app_errors_app_check check (app in ('sitstart', 'topout', 'fire'));
+alter table public.app_errors add constraint app_errors_app_check check (app in ('sitstart', 'fire'));
 
 -- 5. You ----------------------------------------------------------------------
--- Change this to the email you sign in to Sit Start and Top Out with.
+-- Change this to the email you sign in to Sit Start with.
 insert into public.fire_owner (email) values (lower('you@example.com'));
 insert into public.fire_settings default values;
 insert into public.fire_people (name, position) values ('You', 1), ('Partner', 2);

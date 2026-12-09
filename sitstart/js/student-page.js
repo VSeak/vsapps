@@ -294,7 +294,7 @@ async function adminStudent(id, again = false) {
       }
       const sent = await sendInvite(email, s.first_name);
       must(await sb.from('students').update({ invited_at: new Date().toISOString() }).eq('id', id));
-      flash(sent ? `Invite sent to ${email}.` : `${s.first_name} already has a password (from Top Out), so no email was sent: ${p.they} can sign in now. Let ${p.them} know ${p.their} plan is ready.`);
+      flash(sent ? `Invite sent to ${email}.` : `${s.first_name} already has a password (from another app here), so no email was sent: ${p.they} can sign in now. Let ${p.them} know ${p.their} plan is ready.`);
       adminStudent(id, e.target);
     });
   };

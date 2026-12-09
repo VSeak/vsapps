@@ -1,4 +1,4 @@
-// ---- The same Supabase project as Sit Start and Top Out (see SETUP.md) ----
+// ---- The same Supabase project as Sit Start (see SETUP.md) ----
 const CONFIG = {
   siteName: "FIRE",
   supabaseUrl: "https://loxyrqffevvdhwltccxr.supabase.co",

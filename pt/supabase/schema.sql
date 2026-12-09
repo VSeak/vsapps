@@ -1,5 +1,5 @@
 -- PT Pal: tables, the photo bucket, access rules and the shared-login hook.
--- Same Supabase project as Sit Start, Top Out, FIRE, and Kiddo Draw: the same logins (auth.users), separate tables (all named pt_*).
+-- Same Supabase project as Sit Start, FIRE, and Kiddo Draw: the same logins (auth.users), separate tables (all named pt_*).
 -- Only one login gets in: the email in pt_owner. Every other login signs in and sees no rows and no photo.
 -- Run once, after the other apps' schemas (Kiddo Draw's included): SQL Editor → New query → paste all of this →
 -- change the email in step 6 to yours → Run.
@@ -86,12 +86,11 @@ create policy "pt owner: delete" on storage.objects for delete to authenticated
   using (bucket_id = 'pt-photo' and (select public.pt_is_owner()));
 
 -- 4. Shared logins -----------------------------------------------------------
--- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. Top Out's, FIRE's and Kiddo Draw's
+-- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. FIRE's and Kiddo Draw's
 -- schemas also replace it; this one checks every other app's table, so it must be the last one run.
 create or replace function public.login_in_other_app(p_email text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.team_staff where email = lower(trim(p_email)))
-      or exists (select 1 from public.fire_owner where email = lower(trim(p_email)))
+  select exists (select 1 from public.fire_owner where email = lower(trim(p_email)))
       or exists (select 1 from public.xmas_owner where email = lower(trim(p_email)))
       or exists (select 1 from public.pt_owner where email = lower(trim(p_email)));
 $$;
@@ -99,7 +98,7 @@ revoke execute on function public.login_in_other_app(text) from public, anon, au
 
 -- 5. Shared error log --------------------------------------------------------
 alter table public.app_errors drop constraint app_errors_app_check;
-alter table public.app_errors add constraint app_errors_app_check check (app in ('sitstart', 'topout', 'fire', 'christmas', 'pt'));
+alter table public.app_errors add constraint app_errors_app_check check (app in ('sitstart', 'fire', 'christmas', 'pt'));
 
 -- 6. You and the settings row -------------------------------------------------
 -- Change this to the email you sign in to the other apps with (the same one as FIRE and Kiddo Draw).

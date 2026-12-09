@@ -1,6 +1,6 @@
 ---
 name: supabase-migration
-description: Write a Supabase SQL migration for a vsapps app (Sit Start, Top Out, FIRE, Kiddo Draw, or SQL shared by all) the way this repo does it, with a dated migration file, the same change in schema.sql, row-level security and policies, doc updates, and the SQL pasted in the reply. Use this whenever a change needs anything new or different in the database (a table, column, check, index, policy, function, trigger, grant, realtime publication or app_errors change), even when the user only describes a feature ("save timers", "let coaches see X", "add a field for Y") and doesn't say "migration" or "SQL".
+description: Write a Supabase SQL migration for a vsapps app (Sit Start, FIRE, Kiddo Draw, PT Pal, or SQL shared by all) the way this repo does it, with a dated migration file, the same change in schema.sql, row-level security and policies, doc updates, and the SQL pasted in the reply. Use this whenever a change needs anything new or different in the database (a table, column, check, index, policy, function, trigger, grant, realtime publication or app_errors change), even when the user only describes a feature ("save timers", "let coaches see X", "add a field for Y") and doesn't say "migration" or "SQL".
 ---
 
 # Supabase migration (vsapps)
@@ -12,12 +12,12 @@ Every vsapps app shares one Supabase project. Nothing runs SQL automatically: th
 | App | Folder | Table names | Access helpers (wrap in `(select …)` in policies) |
 |---|---|---|---|
 | Sit Start | `sitstart/supabase/` | no prefix (`staff`, `students`, `plans`, …; see the root CLAUDE.md list) | `is_coach()`, `is_admin()`, `my_student_id()`, `my_staff_id()`, `is_self()`, `can_coach(student)` |
-| Top Out | `topout/supabase/` | `team_*` | `team_is_staff()`, `team_is_admin()` |
 | FIRE | `fire/supabase/` | `fire_*` | `fire_is_owner()` |
 | Kiddo Draw | `christmas/supabase/` | `xmas_*` | `xmas_is_owner()` |
+| PT Pal | `pt/supabase/` | `pt_*` | `pt_is_owner()` |
 | Every app | `supabase-shared/` | no prefix (`app_errors`) | none |
 
-Check that a new table name isn't used by another app: all four share the `public` schema. Before you write a policy, read the app's `CLAUDE.md` Data section and the related part of its `schema.sql`. The access rules there are deliberate and often subtle (for example, Sit Start's "only the student's current coach changes them"), and a new table usually has to follow the rules of the table it hangs off.
+Check that a new table name isn't used by another app: every app shares the `public` schema (Top Out's `team_*` names are free again: it was retired 2026-12-09). Before you write a policy, read the app's `CLAUDE.md` Data section and the related part of its `schema.sql`. The access rules there are deliberate and often subtle (for example, Sit Start's "only the student's current coach changes them"), and a new table usually has to follow the rules of the table it hangs off.
 
 ## 2. Write the migration file
 
@@ -50,7 +50,7 @@ Habits that matter here, and why:
 ## 4. Watch for these
 
 - **A trigger on an `auth.*` table** (like `gate_signup` on `auth.users`): the nightly backup leaves out the `auth` schema, so a restore loses it. Tell the user it also has to go in `post-restore.sql` in the `vsapps-backup` repo, which is cloned next to this one, and offer to add it there.
-- **`login_in_other_app()`** is replaced by several schemas, and Kiddo Draw's version must run last. If a migration touches it, keep every app's check and remind the user of the order.
+- **`login_in_other_app()`** is replaced by several schemas, and PT Pal's version must run last. If a migration touches it, keep every app's check and remind the user of the order.
 - **`app_errors`**: if a new app or kind needs to log, the table's check constraint needs widening (see `supabase-shared/2026-10-03-app-errors.sql`).
 - **Realtime:** a table the page listens to live needs `alter publication supabase_realtime add table …`.
 - **Changing the shared auth email templates** isn't SQL. Point to `supabase-emails/build.sh` instead.

@@ -175,7 +175,7 @@ function viewSetPassword() {
       <label>New Password<input type="password" name="pw" minlength="8" autocomplete="new-password" required data-need="Choose a password."></label>
       <label>Confirm Password<input type="password" name="pw2" minlength="8" autocomplete="new-password" required data-need="Enter the same password again."></label>
       <button class="fill">Save Password</button>
-    </form>`, 'This is your password for Sit Start and Top Out too: all three share one sign-in.');
+    </form>`, 'This is your password for the other apps here too: they all share one sign-in.');
   $('#pwForm').onsubmit = e => {
     e.preventDefault();
     const f = new FormData(e.target);

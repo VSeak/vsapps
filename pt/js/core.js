@@ -1,4 +1,4 @@
-// ---- The same Supabase project as Sit Start, Top Out, FIRE, and Kiddo Draw (see SETUP.md) ----
+// ---- The same Supabase project as Sit Start, FIRE, and Kiddo Draw (see SETUP.md) ----
 const CONFIG = {
   siteName: "PT Pal",
   supabaseUrl: "https://loxyrqffevvdhwltccxr.supabase.co",

@@ -27,11 +27,11 @@ create policy "own: change" on public.saved_timers for update to authenticated
 create policy "own: delete" on public.saved_timers for delete to authenticated using (user_id = (select auth.uid()));
 
 -- Other access patterns:
---   one owner (FIRE, Kiddo Draw):
+--   one owner (FIRE, Kiddo Draw, PT Pal):
 --     create policy "owner" on public.fire_x for all to authenticated
 --       using ((select public.fire_is_owner())) with check ((select public.fire_is_owner()));
---   staff (Top Out):
---     ... using ((select public.team_is_staff()))
+--   staff (Sit Start):
+--     ... using ((select public.is_coach()))
 
 -- A limit held in the database, not just the page. The lock makes two saves at once wait for each other,
 -- so they can't both slip past the count. The message is what the page shows.

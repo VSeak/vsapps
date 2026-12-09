@@ -384,20 +384,64 @@ language sql stable security definer set search_path = '' as $$
   select public.can_coach_plan((select plan_id from public.sessions where id = s));
 $$;
 
--- Other vsapps apps share this project's logins (Top Out: team_staff). Their schema replaces this to say whether an
--- email is one of theirs, so the sign-up gate lets it in and Sit Start never deletes or signs out that login.
+-- Other vsapps apps share this project's logins (FIRE, Kiddo Draw, PT Pal). Their schema replaces this to say whether
+-- an email is one of theirs, so the sign-up gate lets it in and Sit Start never deletes or signs out that login.
 create function public.login_in_other_app(p_email text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select false;
 $$;
 
--- Another app's staff row for this email (name and pronouns), so Add User can fill them in. Empty here; Top Out's
--- schema replaces it (team_staff).
+-- Another app's staff row for this email (name and pronouns), so Add User can fill them in. Empty: no other app keeps
+-- names since Top Out was retired (supabase-shared/2026-12-09-retire-top-out.sql). Kept so one could again.
 create function public.person_in_other_app(p_email text)
 returns table (first_name text, last_name text, pronouns text)
 language sql stable security definer set search_path = '' as $$
   select null::text, null::text, null::text where false;
 $$;
+
+-- One person, one name: staff and students rows with the same email share their first name, last name and pronouns.
+-- A row that newly gets an email someone already has, or one saved with no first name, takes the name and pronouns
+-- the other has. After that, changing them on either row copies them to the other (the last save wins).
+create function public.person_pull() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  src record;
+begin
+  if new.email is null then return new; end if;
+  if tg_op = 'UPDATE' and new.email is not distinct from old.email and new.first_name <> '' then return new; end if;
+  select x.first_name, x.last_name, x.pronouns into src from (
+    select s.first_name, s.last_name, s.pronouns, 1 as k from public.staff s where s.email = new.email
+      and not (tg_table_name = 'staff' and s.id = new.id)
+    union all select st.first_name, st.last_name, st.pronouns, 2 from public.students st where st.email = new.email
+      and not (tg_table_name = 'students' and st.id = new.id)
+  ) x where x.first_name <> '' order by x.k limit 1;
+  if found then new.first_name := src.first_name; new.last_name := src.last_name; new.pronouns := src.pronouns; end if;
+  return new;
+end;
+$$;
+
+create function public.person_push() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email is null or new.first_name = '' then return null; end if;
+  -- Only rows that differ, so the copies' own triggers stop at once.
+  update public.staff set first_name = new.first_name, last_name = new.last_name, pronouns = new.pronouns
+    where email = new.email and (first_name, last_name, pronouns) is distinct from (new.first_name, new.last_name, new.pronouns);
+  update public.students set first_name = new.first_name, last_name = new.last_name, pronouns = new.pronouns
+    where email = new.email and (first_name, last_name, pronouns) is distinct from (new.first_name, new.last_name, new.pronouns);
+  return null;
+end;
+$$;
+
+create trigger person_pull before insert or update of email, first_name on public.staff
+  for each row execute function public.person_pull();
+create trigger person_pull before insert or update of email, first_name on public.students
+  for each row execute function public.person_pull();
+create trigger person_push after insert or update of email, first_name, last_name, pronouns on public.staff
+  for each row execute function public.person_push();
+create trigger person_push after insert or update of email, first_name, last_name, pronouns on public.students
+  for each row execute function public.person_push();
+revoke execute on function public.person_pull(), public.person_push() from public, anon, authenticated;
 
 -- Add User (staff), admins only: the name and pronouns another app already has for this email (null if none), and
 -- whether its login already has a password. Then the invite is skipped: they sign in with the password they have.
@@ -413,7 +457,7 @@ begin
 end;
 $$;
 
--- A student's invite, or a staff member's: whether their login already has a password (e.g. they coach on Top Out).
+-- A student's invite, or a staff member's: whether their login already has a password (e.g. they already use another app here).
 -- Then the page skips the email and just marks them invited, so they sign in with the password they have.
 -- Coaches and admins only, and only for an email on the student or staff list.
 create function public.login_has_password(p_email text) returns boolean
@@ -482,7 +526,7 @@ begin
     and ('coach' = any (roles) or 'admin' = any (roles)) and deactivated_at is null;
   if sender is null then raise exception 'Only a coach or an admin can send sign-in links.'; end if;
   -- A normal sign-in link clears email_changed_to (prepare_email_change), so it gets the usual wording again.
-  -- topout and staff switch the shared email templates back to Sit Start wording (Top Out's team_stamp_sender sets them too).
+  -- topout and staff switch the shared email templates back to Sit Start wording (topout is left over from Top Out, retired 2026-12-09).
   update auth.users set raw_user_meta_data = (coalesce(raw_user_meta_data, '{}'::jsonb) - 'email_changed_to')
     || jsonb_build_object('sent_by', sender, 'topout', false,
          'staff', exists (select 1 from public.staff where email = lower(trim(p_email))))
