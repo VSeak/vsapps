@@ -175,6 +175,7 @@ legend { font-weight: 700; font-size: .92rem; padding: 0; margin-bottom: .35rem;
 /* Home */
 .bunny-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
 .bunny-grid .card { margin: 0; }
+.add-bunny { margin-top: 1rem; }
 a.bunny-card { display: block; color: var(--ink); text-decoration: none; border-top: 4px solid var(--clover); }
 a.bunny-card:hover { border-color: var(--clover); }
 .bunny-head { display: flex; align-items: center; gap: .7rem; margin-bottom: .8rem; }

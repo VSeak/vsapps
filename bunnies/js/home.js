@@ -58,7 +58,7 @@ async function homePage() {
   view(`<div class="page-head row between wrap"><h1 class="big">Bunnies</h1>${data.living.length ? addButtons() : ''}</div>
     ${noLiving(data)}
     <div class="bunny-grid">${data.living.map(card).join('')}</div>
-    ${data.living.length ? '<p><button type="button" class="ghost small" data-add="bunny">+ Add Bunny</button></p>' : ''}
+    ${data.living.length ? '<p class="add-bunny"><button type="button" class="ghost small" data-add="bunny">+ Add Bunny</button></p>' : ''}
     ${gone.length ? `<h2 class="section">Remembered</h2><ul class="plain gone">${gone.map(b =>
       `<li><a href="#/bunny/${b.id}">${esc(b.name)}</a> <span class="muted">${b.born ? `${fmtDate(b.born)} – ` : ''}${fmtDate(b.gone_on)}</span></li>`).join('')}</ul>` : ''}`);
   wireCommon(data);
