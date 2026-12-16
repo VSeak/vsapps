@@ -17,3 +17,9 @@ Push to `main`. GitHub Pages publishes it at `https://vseak.github.io/vsapps/bun
 ## 3. Try it
 
 Sign in, tap **Add Bunny** for each bunny, then add their medicines, weights, and vet visits. **Log** searches and filters all of it.
+
+## Later changes
+
+If your Bunny Health tables were made before these, run each once (SQL Editor → New query → paste → Run):
+
+- `bunnies/supabase/migrations/2026-12-16-something-off.sql`: the Something Off notes, and the bunnies' order on Home.

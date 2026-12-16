@@ -22,6 +22,7 @@ create table public.bun_bunnies (
   born date,
   notes text not null default '' check (length(notes) <= 2000),
   gone_on date,
+  position int not null default 0,   -- their order on Home (lowest first; ties by name)
   created_at timestamptz not null default now()
 );
 create unique index bun_bunnies_name on public.bun_bunnies (lower(trim(name)));
@@ -75,6 +76,19 @@ create table public.bun_visits (
 );
 create index bun_visits_bunny on public.bun_visits (bunny_id, on_date desc);
 
+-- Something Off: a note when a bunny seems off from their normal ("walking a bit rougher"). Open until better_on is set.
+create table public.bun_notices (
+  id uuid primary key default gen_random_uuid(),
+  bunny_id uuid not null references public.bun_bunnies (id) on delete cascade,
+  on_date date not null,
+  what text not null check (length(trim(what)) between 1 and 120),
+  area text not null default '' check (area in ('', 'moving', 'eating', 'poops', 'eyes', 'teeth', 'skin', 'behavior', 'other')),
+  notes text not null default '' check (length(notes) <= 4000),
+  better_on date check (better_on is null or better_on >= on_date),   -- null = still watching it
+  created_at timestamptz not null default now()
+);
+create index bun_notices_bunny on public.bun_notices (bunny_id, on_date desc);
+
 -- 2. Access ------------------------------------------------------------------
 
 create function public.bun_is_owner() returns boolean
@@ -89,9 +103,10 @@ alter table public.bun_weights enable row level security;
 alter table public.bun_meds enable row level security;
 alter table public.bun_doses enable row level security;
 alter table public.bun_visits enable row level security;
+alter table public.bun_notices enable row level security;
 
 grant select on public.bun_owner to authenticated;
-grant select, insert, update, delete on public.bun_bunnies, public.bun_weights, public.bun_meds, public.bun_doses, public.bun_visits to authenticated;
+grant select, insert, update, delete on public.bun_bunnies, public.bun_weights, public.bun_meds, public.bun_doses, public.bun_visits, public.bun_notices to authenticated;
 
 -- The app reads bun_owner only to know whether you're in. Nobody changes it from the app.
 create policy "owner: read" on public.bun_owner for select to authenticated
@@ -106,6 +121,8 @@ create policy "owner" on public.bun_meds for all to authenticated
 create policy "owner" on public.bun_doses for all to authenticated
   using ((select public.bun_is_owner())) with check ((select public.bun_is_owner()));
 create policy "owner" on public.bun_visits for all to authenticated
+  using ((select public.bun_is_owner())) with check ((select public.bun_is_owner()));
+create policy "owner" on public.bun_notices for all to authenticated
   using ((select public.bun_is_owner())) with check ((select public.bun_is_owner()));
 
 -- 3. Shared logins -----------------------------------------------------------

@@ -3,16 +3,17 @@
 const byDateDesc = key => (a, b) => b[key].localeCompare(a[key]) || b.created_at.localeCompare(a.created_at);
 const today = () => iso(new Date());
 
-// All tables, joined up: each bunny gets .weights, .meds and .visits (newest first); each med gets .doses (newest first)
-// and .dose (the current one).
+// All tables, joined up: each bunny gets .weights, .meds, .visits and .notices (newest first); each med gets .doses
+// (newest first) and .dose (the current one).
 async function loadAll() {
   const q = (table, cols = '*') => sb.from(table).select(cols).then(must);
-  const [bunnies, weights, meds, doses, visits] = await Promise.all(
-    ['bun_bunnies', 'bun_weights', 'bun_meds', 'bun_doses', 'bun_visits'].map(t => q(t)));
-  bunnies.sort((a, b) => a.name.localeCompare(b.name));
-  const byId = new Map(bunnies.map(b => [b.id, Object.assign(b, { weights: [], meds: [], visits: [] })]));
+  const [bunnies, weights, meds, doses, visits, notices] = await Promise.all(
+    ['bun_bunnies', 'bun_weights', 'bun_meds', 'bun_doses', 'bun_visits', 'bun_notices'].map(t => q(t)));
+  bunnies.sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));   // the order set by Reorder on Home
+  const byId = new Map(bunnies.map(b => [b.id, Object.assign(b, { weights: [], meds: [], visits: [], notices: [] })]));
   weights.sort(byDateDesc('on_date')).forEach(w => byId.get(w.bunny_id)?.weights.push(w));
   visits.sort(byDateDesc('on_date')).forEach(v => byId.get(v.bunny_id)?.visits.push(v));
+  notices.sort(byDateDesc('on_date')).forEach(n => byId.get(n.bunny_id)?.notices.push(n));
   const medById = new Map(meds.map(m => [m.id, Object.assign(m, { doses: [] })]));
   doses.sort(byDateDesc('from_date')).forEach(d => medById.get(d.med_id)?.doses.push(d));
   meds.sort((a, b) => a.name.localeCompare(b.name)).forEach(m => { m.dose = m.doses[0] || null; byId.get(m.bunny_id)?.meds.push(m); });
@@ -220,5 +221,55 @@ async function doseDialog(med, row = null) {
   if (row) await sb.from('bun_doses').update(dose).eq('id', row.id).then(must);
   else await sb.from('bun_doses').insert({ ...dose, med_id: med.id }).then(must);
   flash(row ? 'Saved.' : 'Dose changed.');
+  return true;
+}
+
+// ---------- Something Off ----------
+// A note when a bunny seems off from their normal. Open (watching) until better_on is set.
+const AREAS = { moving: 'Moving', eating: 'Eating', poops: 'Poops', eyes: 'Eyes and Nose', teeth: 'Teeth', skin: 'Skin and Fur', behavior: 'Behavior', other: 'Other' };
+
+async function noticeDialog(data, { bunnyId = null, row = null } = {}) {
+  const area = row?.area || '';
+  const f = await ask({ title: row ? `Edit ${data.byId.get(row.bunny_id).name}: Something Off` : 'Something Off', ok: 'Save', wide: true,
+    extra: row ? { value: 'delete', label: 'Delete' } : null,
+    body: `${row ? '' : `<label>Bunny<select name="bunny_id" required data-need="Pick a bunny.">${bunnyId ? '' : '<option value="">Choose…</option>'}
+        ${data.living.map(b => opt(b.id, b.name, b.id === bunnyId)).join('')}</select></label>`}
+      <label>What You Noticed<input name="what" value="${esc(row?.what)}" maxlength="120" autocomplete="off" required data-need="Say what seems off." placeholder="Walking a bit rougher"></label>
+      <fieldset class="chips"><legend>Area <span class="muted">optional</span></legend>
+        ${Object.entries(AREAS).map(([k, l]) => `<label class="chip-radio"><input type="radio" name="area" value="${k}" ${area === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+      <div class="two">
+        <label>Noticed On<input type="date" name="on_date" value="${row?.on_date || today()}" max="${today()}" required data-need="Pick the day."></label>
+        ${row ? `<label>Better On <span class="muted">blank if still watching</span><input type="date" name="better_on" value="${row.better_on || ''}" min="${row.on_date}" max="${today()}"></label>` : ''}
+      </div>
+      <label>Notes <span class="muted">optional: what it looks like, when it happens</span><textarea name="notes" rows="4" maxlength="4000">${esc(row?.notes)}</textarea></label>`,
+    // Tapping the lit area again clears it (radios can't be unticked otherwise).
+    onOpen: form => form.querySelectorAll('[name=area]').forEach(r => {
+      r.onpointerdown = () => { r.dataset.was = r.checked; };
+      r.onclick = () => { if (r.dataset.was === 'true') r.checked = false; r.dataset.was = r.checked; };
+    }) });
+  if (!f) return false;
+  if (f.get('button') === 'delete') {
+    if (!await confirmDelete('Delete This Note?', `"${esc(row.what)}" from ${fmtDate(row.on_date)} is deleted for good. To keep it, set Better On instead.`)) return false;
+    await sb.from('bun_notices').delete().eq('id', row.id).then(must);
+    flash('Deleted.');
+    return true;
+  }
+  const rec = { on_date: f.get('on_date'), what: clean(f.get('what')), area: f.get('area') || '', notes: f.get('notes').trim() };
+  if (row) {
+    rec.better_on = f.get('better_on') || null;
+    if (rec.better_on && rec.better_on < rec.on_date) { flash("Better On can't be before the day you noticed it.", 'error'); return false; }
+    await sb.from('bun_notices').update(rec).eq('id', row.id).then(must);
+  } else await sb.from('bun_notices').insert({ ...rec, bunny_id: f.get('bunny_id') }).then(must);
+  flash(row ? 'Saved.' : 'Noted. It stays on Home until you mark it Better.');
+  return true;
+}
+
+async function betterDialog(data, n) {
+  const f = await ask({ title: 'Mark Better', ok: 'Mark Better',
+    body: `<p>${esc(data.byId.get(n.bunny_id).name)}: ${esc(n.what)}, noticed ${fmtDate(n.on_date)}.</p>
+      <label>Better Since<input type="date" name="better_on" value="${today()}" min="${n.on_date}" max="${today()}" required data-need="Pick the day."></label>` });
+  if (!f) return false;
+  await sb.from('bun_notices').update({ better_on: f.get('better_on') }).eq('id', n.id).then(must);
+  flash('Marked better.');
   return true;
 }

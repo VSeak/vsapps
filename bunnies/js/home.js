@@ -2,11 +2,12 @@
 
 const BUN = '<svg class="bun" viewBox="0 0 32 32" aria-hidden="true"><path class="ear" d="M11.5 14C9 9.5 8.3 3.6 10.6 3.1c2.4-.5 4 5.6 4.1 10.4zM20.5 14c2.5-4.5 3.2-10.4.9-10.9-2.4-.5-4 5.6-4.1 10.4z"/><ellipse class="head" cx="16" cy="20" rx="9" ry="8"/><circle class="eye" cx="12.6" cy="19" r="1.2"/><circle class="eye" cx="19.4" cy="19" r="1.2"/><path class="nose" d="M14.8 22.4h2.4L16 23.8z"/></svg>';
 
-// The quick-add buttons used on both pages. data-add = weight | visit | med; the page passes its bunny, if any.
+// The quick-add buttons used on both pages. data-add = weight, visit, med, or notice; the page passes its bunny, if any.
 const addButtons = () => `<div class="row wrap adds">
   <button type="button" class="fill" data-add="weight">+ Weight</button>
   <button type="button" class="fill" data-add="med">+ Medicine</button>
-  <button type="button" class="fill" data-add="visit">+ Vet Visit</button></div>`;
+  <button type="button" class="fill" data-add="visit">+ Vet Visit</button>
+  <button type="button" class="fill off" data-add="notice">+ Something Off</button></div>`;
 
 // Wires the buttons every page shares: the adds, unit chips, and edits by data-edit="kind:id".
 function wireCommon(data, bunnyId = null) {
@@ -21,6 +22,9 @@ function wireCommon(data, bunnyId = null) {
       else if (b.dataset.add === 'visit') saved = await visitDialog(data, { bunnyId });
       else if (b.dataset.add === 'med') saved = await newMedDialog(data, bunnyId);
       else if (b.dataset.add === 'bunny') saved = await bunnyDialog(data);
+      else if (b.dataset.add === 'notice') saved = await noticeDialog(data, { bunnyId });
+      else if (kind === 'notice') saved = await noticeDialog(data, { row: allOf(data, 'notices').find(n => n.id === id) });
+      else if (kind === 'better') saved = await betterDialog(data, allOf(data, 'notices').find(n => n.id === id));
       else if (kind === 'bunny') saved = await bunnyDialog(data, data.byId.get(id));
       else if (kind === 'weight') saved = await weightDialog(data, { row: allOf(data, 'weights').find(w => w.id === id) });
       else if (kind === 'visit') saved = await visitDialog(data, { row: allOf(data, 'visits').find(v => v.id === id) });
@@ -32,6 +36,9 @@ function wireCommon(data, bunnyId = null) {
   };
 }
 const allOf = (data, key) => data.bunnies.flatMap(b => b[key]);
+
+// Reorder mode on Home: the cards show Up/Down instead of opening. Leaving Home ends it.
+let reordering = false;
 
 function noLiving(data) {
   if (data.living.length) return '';
@@ -45,23 +52,46 @@ async function homePage() {
   const data = await loadAll();
   if (token !== navToken) return;
   const gone = data.bunnies.filter(b => b.gone_on);
-  const card = b => {
-    const w = b.weights[0], v = b.visits[0], meds = b.meds.filter(m => !m.stopped_on);
-    return `<a class="card bunny-card" href="#/bunny/${b.id}">
-      <div class="bunny-head">${BUN}<div><h2>${esc(b.name)}</h2>${b.born ? `<span class="muted">${age(b.born)} old</span>` : ''}</div><span class="go" aria-hidden="true">›</span></div>
+  if (data.living.length < 2) reordering = false;
+  const card = (b, i) => {
+    const w = b.weights[0], v = b.visits[0], meds = b.meds.filter(m => !m.stopped_on), open = b.notices.filter(n => !n.better_on);
+    // Reordering: the card stops being a link and shows move buttons instead.
+    const tag = reordering ? 'div' : 'a';
+    return `<${tag} class="card bunny-card${reordering ? ' moving' : ''}" ${reordering ? '' : `href="#/bunny/${b.id}"`}>
+      <div class="bunny-head">${BUN}<div><h2>${esc(b.name)}</h2>${b.born ? `<span class="muted">${age(b.born)} old</span>` : ''}</div>${reordering
+        ? `<div class="row push-right"><button type="button" class="ghost small" data-move="${i}:-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(b.name)} up">↑ Up</button>
+           <button type="button" class="ghost small" data-move="${i}:1" ${i < data.living.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(b.name)} down">↓ Down</button></div>`
+        : '<span class="go" aria-hidden="true">›</span>'}</div>
       <dl class="facts">
+        ${open.length ? `<div class="watching"><dt>Watching</dt><dd><ul class="plain">${open.map(n => `<li><b>${esc(n.what)}</b> <span class="muted">since ${fmtDate(n.on_date)}</span></li>`).join('')}</ul></dd></div>` : ''}
         <div><dt>Weight</dt><dd>${w ? `<b>${fmtWeight(w.grams)}</b> <span class="muted">${weightChange(b.weights, 0) ? weightChange(b.weights, 0) + ' · ' : ''}${fmtDate(w.on_date)}</span>` : '<span class="muted">Not weighed yet</span>'}</dd></div>
         <div><dt>Medicines</dt><dd>${meds.length ? `<ul class="plain">${meds.map(m => `<li><b>${esc(m.name)}</b> <span class="muted">${esc(doseText(m.dose))}</span></li>`).join('')}</ul>` : '<span class="muted">None now</span>'}</dd></div>
         <div><dt>Last Vet Visit</dt><dd>${v ? `<b>${fmtDate(v.on_date)}</b>${v.reason ? ` <span class="muted">${esc(v.reason)}</span>` : ''}` : '<span class="muted">None yet</span>'}</dd></div>
-      </dl></a>`;
+      </dl></${tag}>`;
   };
-  view(`<div class="page-head row between wrap"><h1 class="big">Bunnies</h1>${data.living.length ? addButtons() : ''}</div>
+  view(`<div class="page-head row between wrap"><h1 class="big">Bunnies</h1>${data.living.length && !reordering ? addButtons() : ''}</div>
     ${noLiving(data)}
+    ${reordering ? '<p class="hint">Move the bunnies into the order you want. It saves as you go.</p>' : ''}
     <div class="bunny-grid">${data.living.map(card).join('')}</div>
-    ${data.living.length ? '<p class="add-bunny"><button type="button" class="ghost small" data-add="bunny">+ Add Bunny</button></p>' : ''}
+    ${data.living.length ? `<p class="add-bunny row">${reordering ? '<button type="button" class="fill small" data-reorder="done">Done</button>'
+      : `<button type="button" class="ghost small" data-add="bunny">+ Add Bunny</button>${data.living.length > 1 ? '<button type="button" class="ghost small" data-reorder="start">Reorder</button>' : ''}`}</p>` : ''}
     ${gone.length ? `<h2 class="section">Remembered</h2><ul class="plain gone">${gone.map(b =>
       `<li><a href="#/bunny/${b.id}">${esc(b.name)}</a> <span class="muted">${b.born ? `${fmtDate(b.born)} – ` : ''}${fmtDate(b.gone_on)}</span></li>`).join('')}</ul>` : ''}`);
   wireCommon(data);
+  const common = app.onclick;
+  app.onclick = e => {
+    const r = e.target.closest('[data-reorder]'), m = e.target.closest('[data-move]');
+    if (r) { reordering = r.dataset.reorder === 'start'; return redraw(); }
+    if (!m) return common(e);
+    // Swap the two cards, then save everyone's position (0, 1, 2…) so the order is exact.
+    const [i, step] = m.dataset.move.split(':').map(Number);
+    const list = [...data.living];
+    [list[i], list[i + step]] = [list[i + step], list[i]];
+    busy(m, async () => {
+      await Promise.all(list.map((b, pos) => sb.from('bun_bunnies').update({ position: pos }).eq('id', b.id).then(must)));
+      redraw();
+    });
+  };
 }
 
 // A small line chart of every weigh-in, oldest on the left.
@@ -84,6 +114,7 @@ function weightChart(list) {
 }
 
 async function bunnyPage(id) {
+  reordering = false;
   const token = ++navToken;
   view(loading);
   const data = await loadAll();
@@ -92,6 +123,11 @@ async function bunnyPage(id) {
   if (!b) return view(`${crumbs([['Home', '#/'], ['Not Found']])}<div class="card empty"><p>That bunny isn't here. It may have been deleted.</p></div>`);
   const on = b.meds.filter(m => !m.stopped_on), off = b.meds.filter(m => m.stopped_on).sort(byDateDesc('stopped_on'));
   const edit = (kind, row) => `<button type="button" class="ghost small" data-edit="${kind}:${row.id}">Edit</button>`;
+  const watching = b.notices.filter(n => !n.better_on), better = b.notices.filter(n => n.better_on);
+  const noticeRow = n => `<li><div><b>${esc(n.what)}</b>${n.area ? ` <span class="area">${AREAS[n.area]}</span>` : ''}
+      <div class="muted">${n.better_on ? `${fmtDate(n.on_date)} – better ${fmtDate(n.better_on)}` : `Since ${fmtDate(n.on_date)}`}</div>
+      ${n.notes ? `<p class="notes">${esc(n.notes)}</p>` : ''}</div>
+    <div class="row">${n.better_on ? '' : `<button type="button" class="ghost small" data-edit="better:${n.id}">Better</button>`}${edit('notice', n)}</div></li>`;
   const doseRows = m => m.doses.map((d, i) => `<li><span><b>${esc(doseText(d))}</b> <span class="muted">from ${fmtDate(d.from_date)}${i === 0 && !m.stopped_on ? ' · now' : ''}${d.note ? ` · ${esc(d.note)}` : ''}</span></span>${edit('dose', d)}</li>`).join('');
   const medCard = m => `<div class="med${m.stopped_on ? ' stopped' : ''}">
       <div class="row between"><h3>${esc(m.name)}</h3><div class="row">${m.stopped_on ? '' : `<button type="button" class="ghost small" data-edit="newdose:${m.id}">Change Dose</button>`}${edit('med', m)}</div></div>
@@ -106,6 +142,10 @@ async function bunnyPage(id) {
       <button type="button" class="ghost small push-right" data-edit="bunny:${b.id}">Edit</button></div>
     ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
     ${b.gone_on ? '' : addButtons()}
+
+    <section class="card notices"><div class="row between"><h2>Something Off</h2><a href="#/log?b=${b.id}&t=notice" class="small-link">In the Log</a></div>
+      ${watching.length ? `<ul class="rows">${watching.map(noticeRow).join('')}</ul>` : `<p class="muted">Nothing being watched now.${b.gone_on ? '' : ' Use + Something Off when they seem off from their normal.'}</p>`}
+      ${better.length ? `<details class="fold"><summary>Better (${better.length})</summary><ul class="rows">${better.map(noticeRow).join('')}</ul></details>` : ''}</section>
 
     <section class="card"><div class="row between"><h2>Medicines</h2><a href="#/log?b=${b.id}&t=med" class="small-link">In the Log</a></div>
       ${on.map(medCard).join('') || '<p class="muted">Not on any medicine now.</p>'}

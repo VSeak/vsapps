@@ -255,3 +255,18 @@ select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem; curs
 /* How Often: tap a chip to fill the field, or type anything. */
 .often { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
 .often .chip { font-weight: 600; }
+
+/* Something Off: amber, the theme's warning colors, so it reads apart from the carrot buttons. */
+.fill.off { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+.fill.off:hover { border-color: var(--warn); filter: none; }
+.facts .watching { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 10px; padding: .45rem .65rem; }
+.facts .watching dt { color: var(--warn); }
+.area { display: inline-block; font-size: .78rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; background: var(--warn-soft); color: var(--warn); }
+.notices .rows .notes { margin: .25rem 0 0; }
+.entry.k-notice { border-left-color: var(--warn-line); }
+dialog .chips legend .muted { font-weight: 400; }
+
+/* Reorder on Home */
+.add-bunny.row { gap: .5rem; }
+.bunny-card.moving { border-style: dashed; }
+.bunny-card.moving .bunny-head .row { gap: .35rem; flex: none; }

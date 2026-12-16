@@ -1,9 +1,10 @@
 // ---------- Log: everything in one list, newest first, to search and filter ----------
 // Filters live in the address (#/log?q=&b=&t=&from=&to=), so a bunny page can link to a filtered view and a refresh keeps them.
 
-const KINDS = { weight: 'Weights', med: 'Medicines', visit: 'Vet Visits' };
+const KINDS = { notice: 'Something Off', weight: 'Weights', med: 'Medicines', visit: 'Vet Visits' };
 
-// One entry per weigh-in, visit, medicine start, dose change, and stop. text is what search looks in.
+// One entry per weigh-in, visit, medicine start, dose change, stop, Something Off, and the day it got better.
+// text is what search looks in.
 function logEntries(data) {
   const out = [];
   const add = (b, kind, date, title, detail, edit, extra = '') =>
@@ -11,6 +12,11 @@ function logEntries(data) {
   for (const b of data.bunnies) {
     b.weights.forEach((w, i) => add(b, 'weight', w.on_date, fmtWeight(w.grams), [weightChange(b.weights, i), w.note].filter(Boolean).join(' · '), `weight:${w.id}`, 'weight'));
     b.visits.forEach(v => add(b, 'visit', v.on_date, `Vet visit${v.vet ? ` · ${v.vet}` : ''}`, [v.reason, v.notes].filter(Boolean).join(' · '), `visit:${v.id}`, 'vet'));
+    for (const n of b.notices) {
+      const area = n.area ? AREAS[n.area] : '';
+      add(b, 'notice', n.on_date, n.what, [area, n.better_on ? `Better ${fmtDate(n.better_on)}` : 'Watching', n.notes].filter(Boolean).join(' · '), `notice:${n.id}`, 'something off');
+      if (n.better_on) add(b, 'notice', n.better_on, `Better: ${n.what}`, area, `notice:${n.id}`, 'something off');
+    }
     for (const m of b.meds) {
       const first = m.doses.at(-1);
       add(b, 'med', m.started_on, `Started ${m.name}`, [m.reason && `For ${m.reason}`, doseText(first), m.notes].filter(Boolean).join(' · '), `med:${m.id}`, 'medicine');
@@ -38,6 +44,7 @@ function downloadCsv(list) {
 }
 
 async function logPage(params) {
+  reordering = false;
   const token = ++navToken;
   view(loading);
   const data = await loadAll();
