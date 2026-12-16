@@ -54,7 +54,7 @@ p { margin: 0 0 .75rem; }
 .brand { display: flex; align-items: center; gap: .5rem; color: var(--ink); text-decoration: none; }
 .brand svg { width: 30px; height: 30px; flex: none; }
 :is(.brand, .bun) .fur { fill: var(--fur); stroke: var(--line); stroke-width: .5; }
-:is(.brand, .bun) .spot { fill: var(--spot); } :is(.brand, .bun) .ear-in { fill: #4A403A; } :is(.brand, .bun) .nose { fill: var(--nose); }
+:is(.brand, .bun) .spot { fill: var(--spot); } :is(.brand, .bun) .ear-in { fill: #EBA9AA; } :is(.brand, .bun) .nose { fill: var(--nose); }
 .brand-name { font: 600 1.2rem/1 Fraunces, serif; }
 .nav { display: flex; gap: .2rem; margin-right: auto; }
 .nav a { padding: .4rem .8rem; border-radius: 999px; font-weight: 700; font-size: .95rem; text-decoration: none; color: var(--muted); }
