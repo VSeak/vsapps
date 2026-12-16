@@ -1,6 +1,6 @@
 // ---- The same Supabase project as the other apps (see SETUP.md) ----
 const CONFIG = {
-  siteName: "Bunny Health",
+  siteName: "The Bunny Warren",
   supabaseUrl: "https://loxyrqffevvdhwltccxr.supabase.co",
   supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxveHlycWZmZXZ2ZGh3bHRjY3hyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAzNzc5NzAsImV4cCI6MjEwNTk1Mzk3MH0.czgnKpu18kuEghIC3Ixy6jR-AFvBHQVH7rDDqmFF_EI",   // the publishable (or "anon") key. Never the secret key.
   siteUrl: "https://vseak.github.io/vsapps/bunnies/",   // where emailed reset links go, even when sent from localhost. "" = the current address.

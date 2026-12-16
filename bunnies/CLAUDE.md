@@ -1,4 +1,6 @@
-# Bunny Health
+# The Bunny Warren
+
+Called Bunny Health until 2026-12-16 (the user renamed it). The folder (`bunnies/`), tables (`bun_*`), and `localStorage` keys kept their names, so no data moved.
 
 The owner's health log for their two older bunnies: medicines with the dose the vet wants now plus every earlier dose, weigh-ins, vet visits, and Something Off notes, all searchable and filterable in one Log. One user: only the owner's login gets in (`bun_owner`).
 
@@ -28,5 +30,5 @@ The owner's health log for their two older bunnies: medicines with the dose the 
 
 ## Conventions
 
-- Look: "Clover & Carrot": oat-cream page, soil-brown ink, clover green (bunny marks, chart, chips), carrot orange accent (buttons). Young Serif headings, Figtree body. Log entries have a colored left edge by type: clover weight, carrot medicine, blue visit, amber Something Off (the theme's warn colors). Tokens on `:root` with dark mode. Logo: a bunny head with a carrot-orange cross (`icon.svg`, inline in the header and on the root home card).
+- Look: "Cream & Caramel" (the user picked it, 2026-12-16): oatmeal page, charcoal ink (the black of the bunnies' spots), toasted caramel accent (buttons, card tops, chart), dusty rose for Something Off. `--deep` is the strong second color (charcoal in light, cream in dark: chips, weight edge). Fraunces headings, Nunito Sans body. Log entries have a colored left edge by type: charcoal weight, caramel medicine, blue visit, rose Something Off. Tokens on `:root` with dark mode. Logo: the bunnies themselves, drawn from the user's description: white face, black ears, black "mascara" rings around both eyes, pink nose (classes `fur`, `spot`, `ear-in`, `nose`; `icon.svg` on a caramel tile, inline in the header, on Home's cards, and on the root home card). The PNG icons were drawn from it with headless Edge.
 - Works at ~400px wide. Title case for buttons, headings, and labels; sentence case for hints and messages.

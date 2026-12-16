@@ -87,7 +87,7 @@ create policy "pt owner: delete" on storage.objects for delete to authenticated
 
 -- 4. Shared logins -----------------------------------------------------------
 -- Sit Start asks login_in_other_app() before refusing a sign-up or deleting a login. FIRE's and Kiddo Draw's
--- schemas also replace it; Bunny Health's (bunnies/supabase/schema.sql) replaces it again, adding bun_owner, and runs last.
+-- schemas also replace it; The Bunny Warren's (bunnies/supabase/schema.sql) replaces it again, adding bun_owner, and runs last.
 create or replace function public.login_in_other_app(p_email text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.fire_owner where email = lower(trim(p_email)))

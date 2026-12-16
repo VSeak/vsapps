@@ -1,40 +1,45 @@
-/* Bunny Health: "Clover & Carrot". Oat-cream page, soil-brown ink, clover green, carrot orange accent.
-   Young Serif for headings, Figtree for body text. Colors are tokens; dark mode redefines them. */
+/* The Bunny Warren: "Cream & Caramel". Oatmeal page, charcoal ink (the black of their spots), toasted caramel accent,
+   dusty rose (their noses) for Something Off. Fraunces for headings, Nunito Sans for body text. Colors are tokens;
+   dark mode redefines them. --deep is the strong second color: charcoal in light, cream in dark. */
 :root {
-  --bg: #FAF5EA; --card: #FFFDF8; --sunk: #F1EADA; --ink: #2B2A22; --ink-2: #4A4738; --muted: #6B6757; --line: #E6DECB;
-  --accent: #B4531F; --accent-ink: #FFFFFF; --accent-soft: #F8E2D2; --accent-text: #A44A1B; --carrot: #E8793A;
-  --clover: #3F6B34; --clover-soft: #E1ECD8; --blue: #3B6A8F; --blue-soft: #DEE9F2;
-  --warn: #8A5A00; --warn-soft: #FBEFD5; --warn-line: #EFC577; --danger: #B3263E;
-  --panel: #2B2A22; --panel-ink: #FAF5EA;
-  --radius: 16px; --shadow: 0 1px 2px rgba(43, 42, 34, .06), 0 4px 14px rgba(43, 42, 34, .05);
+  --bg: #F7F1E6; --card: #FFFCF6; --sunk: #EEE5D5; --ink: #2B2520; --ink-2: #4A4036; --muted: #6C6052; --line: #E6DAC6;
+  --accent: #8A5426; --accent-ink: #FFFFFF; --accent-soft: #F3E4D3; --accent-text: #7D4B20; --caramel: #C99566;
+  --deep: #2B2520; --deep-ink: #FFFCF6; --deep-soft: #EFE6D6; --blue: #46708F;
+  --warn: #8E3A4A; --warn-soft: #F7E6E6; --warn-line: #E2B8BB; --danger: #B3263E;
+  --fur: #FFFDF9; --spot: #22201E; --nose: #E58E95;
+  --panel: #2B2520; --panel-ink: #F7F1E6;
+  --radius: 16px; --shadow: 0 1px 2px rgba(43, 37, 32, .06), 0 4px 14px rgba(43, 37, 32, .05);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #17150F; --card: #211E16; --sunk: #2B271D; --ink: #F2EBDD; --ink-2: #D6CFBF; --muted: #ABA38F; --line: #383224;
-    --accent: #F08A4B; --accent-ink: #1F0D02; --accent-soft: #3D2414; --accent-text: #F5A06A; --carrot: #F08A4B;
-    --clover: #94C07C; --clover-soft: #22301B; --blue: #8DB8DA; --blue-soft: #1B2833;
-    --warn: #F0B454; --warn-soft: #33270F; --warn-line: #6A4E1A; --danger: #FF7B88;
-    --panel: #2B271D; --panel-ink: #F2EBDD;
+    --bg: #171310; --card: #221C17; --sunk: #2C241D; --ink: #F3EADD; --ink-2: #D8CCBB; --muted: #B2A491; --line: #3A3027;
+    --accent: #E3A874; --accent-ink: #2A1404; --accent-soft: #3A2716; --accent-text: #EBB685; --caramel: #E3A874;
+    --deep: #F3EADD; --deep-ink: #221C17; --deep-soft: #2C241D; --blue: #8DB4D2;
+    --warn: #F0A9B6; --warn-soft: #36202A; --warn-line: #6A3A47; --danger: #FF7B88;
+    --fur: #FFFDF9; --spot: #22201E; --nose: #E58E95;
+    --panel: #2C241D; --panel-ink: #F3EADD;
     --shadow: none;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #17150F; --card: #211E16; --sunk: #2B271D; --ink: #F2EBDD; --ink-2: #D6CFBF; --muted: #ABA38F; --line: #383224;
-  --accent: #F08A4B; --accent-ink: #1F0D02; --accent-soft: #3D2414; --accent-text: #F5A06A; --carrot: #F08A4B;
-  --clover: #94C07C; --clover-soft: #22301B; --blue: #8DB8DA; --blue-soft: #1B2833;
-  --warn: #F0B454; --warn-soft: #33270F; --warn-line: #6A4E1A; --danger: #FF7B88;
-  --panel: #2B271D; --panel-ink: #F2EBDD;
+  --bg: #171310; --card: #221C17; --sunk: #2C241D; --ink: #F3EADD; --ink-2: #D8CCBB; --muted: #B2A491; --line: #3A3027;
+  --accent: #E3A874; --accent-ink: #2A1404; --accent-soft: #3A2716; --accent-text: #EBB685; --caramel: #E3A874;
+  --deep: #F3EADD; --deep-ink: #221C17; --deep-soft: #2C241D; --blue: #8DB4D2;
+  --warn: #F0A9B6; --warn-soft: #36202A; --warn-line: #6A3A47; --danger: #FF7B88;
+  --fur: #FFFDF9; --spot: #22201E; --nose: #E58E95;
+  --panel: #2C241D; --panel-ink: #F3EADD;
   --shadow: none;
   color-scheme: dark;
 }
+
 * { box-sizing: border-box; }
 /* The background is on the page itself, not only body: Android colors the strip behind its gesture bar from it */
 html { -webkit-text-size-adjust: 100%; background: var(--bg); }
 body { margin: 0; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--bg); color: var(--ink);
-  font: 16px/1.5 Figtree, system-ui, sans-serif; }
-h1, h2, h3 { font-family: "Young Serif", Georgia, serif; font-weight: 400; line-height: 1.15; margin: 0 0 .5rem; }
+  font: 16px/1.5 "Nunito Sans", system-ui, sans-serif; }
+h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 600; line-height: 1.15; margin: 0 0 .5rem; }
 h2 { font-size: 1.45rem; }
 h3 { font-size: 1.15rem; margin: 0; }
 a { color: var(--accent-text); }
@@ -48,10 +53,9 @@ p { margin: 0 0 .75rem; }
   position: sticky; top: 0; z-index: 5; }
 .brand { display: flex; align-items: center; gap: .5rem; color: var(--ink); text-decoration: none; }
 .brand svg { width: 30px; height: 30px; flex: none; }
-.brand .ear, .bun .ear { fill: var(--clover); }
-.brand .ear-in { fill: var(--carrot); } .brand .head, .bun .head { fill: var(--clover); }
-.brand .cross { fill: var(--bg); } .bun .eye, .bun .nose { fill: var(--card); }
-.brand-name { font: 400 1.25rem/1 "Young Serif", serif; }
+:is(.brand, .bun) .fur { fill: var(--fur); stroke: var(--line); stroke-width: .5; }
+:is(.brand, .bun) .spot { fill: var(--spot); } :is(.brand, .bun) .ear-in { fill: #4A403A; } :is(.brand, .bun) .nose { fill: var(--nose); }
+.brand-name { font: 600 1.2rem/1 Fraunces, serif; }
 .nav { display: flex; gap: .2rem; margin-right: auto; }
 .nav a { padding: .4rem .8rem; border-radius: 999px; font-weight: 700; font-size: .95rem; text-decoration: none; color: var(--muted); }
 .nav a.on { color: var(--ink); background: var(--sunk); }
@@ -72,7 +76,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
 .fill { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .fill:hover { border-color: var(--accent); filter: brightness(1.06); }
-/* Grey until there is something typed (markUnsaved enables it), then carrot, filled on hover. */
+/* Grey until there is something typed (markUnsaved enables it), then caramel, filled on hover. */
 .primary { border-color: var(--accent); color: var(--accent-text); background: var(--card); }
 .primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .primary:disabled { border-color: var(--line); color: var(--muted); opacity: 1; }
@@ -107,7 +111,7 @@ input, select, textarea { font: inherit; color: var(--ink); background: var(--ca
 .field-error { display: block; color: var(--danger); font-size: .85rem; font-weight: 700; margin-top: .25rem; }
 .req { color: var(--danger); margin-left: .15rem; }
 .alert { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 12px; padding: .6rem .8rem; }
-.eyebrow { font: 700 .76rem Figtree, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 .15rem; }
+.eyebrow { font: 700 .76rem "Nunito Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 .15rem; }
 
 /* Page heads */
 .crumb-bar { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; font-size: .9rem; flex-wrap: wrap; }
@@ -143,14 +147,14 @@ html:has(#dlg[open]), html:has(#dlg[open]) body { overflow: hidden; }
 
 /* Install banner (phones) */
 #installBar { display: grid; grid-template-columns: 40px 1fr; gap: .4rem .75rem; align-items: center; padding: .7rem 16px;
-  background: var(--clover-soft); border-bottom: 1px solid var(--line); }
+  background: var(--deep-soft); border-bottom: 1px solid var(--line); }
 #installBar[hidden] { display: none; }
 #installBar img { width: 40px; height: 40px; border-radius: 10px; }
 #installBar p { margin: 0; font-size: .9rem; }
 .install-btns { grid-column: 2; display: flex; gap: .5rem; justify-content: flex-end; }
 .share-ic { width: 1.1em; height: 1.1em; vertical-align: -.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Bunny Health's own pieces */
+/* The Bunny Warren's own pieces */
 textarea { resize: vertical; line-height: 1.45; }
 .with-unit { position: relative; }
 .with-unit input { padding-right: 2.8rem; }
@@ -161,7 +165,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-weight: 700; font-size: .92rem; padding: 0; margin-bottom: .35rem; }
 .ticks { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
 .tick { display: flex; align-items: center; gap: .45rem; font-weight: 600; font-size: 1rem; padding: .25rem 0; }
-.tick input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--clover); }
+.tick input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--accent); }
 .push-right { margin-left: auto; }
 .plain { list-style: none; margin: 0; padding: 0; }
 .notes { white-space: pre-line; color: var(--ink-2); font-size: .95rem; }
@@ -176,8 +180,8 @@ legend { font-weight: 700; font-size: .92rem; padding: 0; margin-bottom: .35rem;
 .bunny-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
 .bunny-grid .card { margin: 0; }
 .add-bunny { margin-top: 1rem; }
-a.bunny-card { display: block; color: var(--ink); text-decoration: none; border-top: 4px solid var(--clover); }
-a.bunny-card:hover { border-color: var(--clover); }
+a.bunny-card { display: block; color: var(--ink); text-decoration: none; border-top: 4px solid var(--caramel); }
+a.bunny-card:hover { border-color: var(--caramel); }
 .bunny-head { display: flex; align-items: center; gap: .7rem; margin-bottom: .8rem; }
 .bunny-head h2 { margin: 0; }
 .bunny-head .muted { font-size: .9rem; }
@@ -197,10 +201,10 @@ a.bunny-card:hover { border-color: var(--clover); }
 .med { border-top: 1px solid var(--line); padding: .8rem 0 .3rem; }
 .med:first-of-type { border-top: 0; padding-top: .2rem; }
 .med .row { flex-wrap: wrap; }
-.med h3 { font: 700 1.1rem Figtree, sans-serif; }
+.med h3 { font: 700 1.1rem "Nunito Sans", sans-serif; }
 .med .for { margin: 0 0 .3rem; font-size: .92rem; }
 .med .dose { margin: 0 0 .3rem; }
-.med .dose b { color: var(--clover); font-size: 1.05rem; }
+.med .dose b { color: var(--accent-text); font-size: 1.05rem; }
 .med.stopped h3, .med.stopped .dose { color: var(--muted); }
 details.fold > summary { cursor: pointer; font-weight: 700; font-size: .9rem; color: var(--muted); padding: .35rem 0; }
 details.fold[open] > summary { margin-bottom: .3rem; }
@@ -214,13 +218,13 @@ details.fold[open] > summary { margin-bottom: .3rem; }
 .big-num .muted { font-size: .9rem; font-weight: 400; }
 .units { display: flex; gap: .25rem; }
 .chip { padding: .2rem .7rem; font-size: .85rem; border-width: 1px; }
-.chip.on { background: var(--clover); border-color: var(--clover); color: var(--card); }
+.chip.on { background: var(--deep); border-color: var(--deep); color: var(--deep-ink); }
 .chart { margin: .3rem 0 .4rem; }
 .chart svg { width: 100%; height: auto; display: block; }
-.chart text { font: 600 13px Figtree, sans-serif; fill: var(--muted); }
+.chart text { font: 600 13px "Nunito Sans", sans-serif; fill: var(--muted); }
 .chart .grid { stroke: var(--line); stroke-dasharray: 3 4; }
-.chart .line { fill: none; stroke: var(--clover); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.chart circle { fill: var(--card); stroke: var(--clover); stroke-width: 2; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart circle { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
 
 /* Log */
 .filters { display: flex; flex-direction: column; gap: .9rem; }
@@ -228,7 +232,7 @@ details.fold[open] > summary { margin-bottom: .3rem; }
 .chips legend { width: 100%; }
 .chip-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .chip-radio span { display: inline-block; padding: .3rem .85rem; border-radius: 999px; border: 1.5px solid var(--line); font-weight: 700; font-size: .9rem; cursor: pointer; }
-.chip-radio input:checked + span { background: var(--clover); border-color: var(--clover); color: var(--card); }
+.chip-radio input:checked + span { background: var(--deep); border-color: var(--deep); color: var(--deep-ink); }
 .chip-radio input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
 .dates { max-width: 420px; }
 .dates { grid-template-columns: 1fr 1fr; }
@@ -239,8 +243,8 @@ details.fold[open] > summary { margin-bottom: .3rem; }
 .entry { width: 100%; display: grid; grid-template-columns: 4.2rem 1fr; gap: .7rem; text-align: left; align-items: start; justify-content: stretch;
   border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--muted); background: var(--card); padding: .6rem .8rem; margin-bottom: .45rem; font-weight: 400; }
 .entry:hover { border-color: var(--ink-2); border-left-color: inherit; }
-.entry.k-weight { border-left-color: var(--clover); }
-.entry.k-med { border-left-color: var(--carrot); }
+.entry.k-weight { border-left-color: var(--deep); }
+.entry.k-med { border-left-color: var(--caramel); }
 .entry.k-visit { border-left-color: var(--blue); }
 .entry .when { font-weight: 700; color: var(--muted); font-size: .9rem; padding-top: .1rem; }
 .entry .what { min-width: 0; overflow-wrap: anywhere; }
@@ -256,7 +260,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem; curs
 .often { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
 .often .chip { font-weight: 600; }
 
-/* Something Off: amber, the theme's warning colors, so it reads apart from the carrot buttons. */
+/* Something Off: dusty rose (the theme's warn colors), so it reads apart from the caramel buttons. */
 .fill.off { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
 .fill.off:hover { border-color: var(--warn); filter: none; }
 .facts .watching { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 10px; padding: .45rem .65rem; }

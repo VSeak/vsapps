@@ -1,4 +1,4 @@
--- Bunny Health: tables, access rules and the shared-login hook.
+-- The Bunny Warren: tables, access rules and the shared-login hook.
 -- Same Supabase project as the other apps: the same logins (auth.users), separate tables (all named bun_*).
 -- Only one login gets in: the email in bun_owner. Every other login signs in and sees no rows.
 -- Run once, after the other apps' schemas (this one replaces login_in_other_app() and must be the last):
@@ -8,7 +8,7 @@ begin;
 
 -- 1. Tables ------------------------------------------------------------------
 
--- The one login that may use Bunny Health. Set here in the SQL Editor; the app never changes it.
+-- The one login that may use The Bunny Warren. Set here in the SQL Editor; the app never changes it.
 create table public.bun_owner (
   id boolean primary key default true check (id),   -- at most one row
   email text not null unique check (email = lower(email))

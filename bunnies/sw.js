@@ -1,4 +1,4 @@
-// Bunny Health's service worker. It only keeps the app on its newest version, and stores nothing (no offline copy).
+// The Bunny Warren's service worker. It only keeps the app on its newest version, and stores nothing (no offline copy).
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

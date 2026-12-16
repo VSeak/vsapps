@@ -1,6 +1,6 @@
 // ---------- Home: a card per bunny. Bunny page: their medicines, weight, and vet visits ----------
 
-const BUN = '<svg class="bun" viewBox="0 0 32 32" aria-hidden="true"><path class="ear" d="M11.5 14C9 9.5 8.3 3.6 10.6 3.1c2.4-.5 4 5.6 4.1 10.4zM20.5 14c2.5-4.5 3.2-10.4.9-10.9-2.4-.5-4 5.6-4.1 10.4z"/><ellipse class="head" cx="16" cy="20" rx="9" ry="8"/><circle class="eye" cx="12.6" cy="19" r="1.2"/><circle class="eye" cx="19.4" cy="19" r="1.2"/><path class="nose" d="M14.8 22.4h2.4L16 23.8z"/></svg>';
+const BUN = '<svg class="bun" viewBox="0 0 32 32" aria-hidden="true"><path class="spot" d="M11.5 14C9 9.5 8.3 3.6 10.6 3.1c2.4-.5 4 5.6 4.1 10.4zM20.5 14c2.5-4.5 3.2-10.4.9-10.9-2.4-.5-4 5.6-4.1 10.4z"/><path class="ear-in" d="M12.4 12.6C11 9.3 10.6 5.3 11.3 5.1c.8-.2 1.8 3.8 2 7.3zM19.6 12.6c1.4-3.3 1.8-7.3 1.1-7.5-.8-.2-1.8 3.8-2 7.3z"/><ellipse class="fur" cx="16" cy="20" rx="9" ry="8"/><ellipse class="spot" cx="12.3" cy="18.7" rx="2.4" ry="2"/><ellipse class="spot" cx="19.7" cy="18.7" rx="2.4" ry="2"/><circle class="fur" cx="12.9" cy="18.1" r=".55"/><circle class="fur" cx="20.3" cy="18.1" r=".55"/><path class="nose" d="M14.9 22h2.2L16 23.3z"/></svg>';
 
 // The quick-add buttons used on both pages. data-add = weight, visit, med, or notice; the page passes its bunny, if any.
 const addButtons = () => `<div class="row wrap adds">

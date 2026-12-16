@@ -46,7 +46,7 @@ function slowCheck(url, opts, ms) {
 async function loadMe(user) {
   const row = await sb.from('bun_owner').select('email').maybeSingle().then(must);
   me = { user, isOwner: !!row };
-  // The home page shows its Bunny Health card only on a device where the owner has signed in here (looks only; the tables are what keep it private).
+  // The home page shows its card only on a device where the owner has signed in here (looks only; the tables are what keep it private).
   try { me.isOwner ? localStorage.setItem('vsapps.bunOwner', '1') : localStorage.removeItem('vsapps.bunOwner'); } catch {}
 }
 
@@ -124,7 +124,7 @@ function authPage(head, sub, card, note = '') {
 }
 
 function viewLogin() {
-  authPage('Sign In to Bunny Health', 'Medicines, weights, and vet visits.', `
+  authPage('Sign In to The Bunny Warren', 'Medicines, weights, and vet visits.', `
     ${linkError ? `<p class="alert">${esc(linkError)}</p>` : ''}
     <form id="loginForm" class="stack" data-nosave>
       <label>Email<input type="email" name="email" autocomplete="email" required data-need="Enter your email."></label>
@@ -186,6 +186,6 @@ function viewSetPassword() {
 }
 
 function viewNoAccess() {
-  authPage('Hmm,', 'no access here.', `<p>You're signed in as <strong>${esc(me.user.email)}</strong>. Bunny Health is private to its owner.</p>`);
+  authPage('Hmm,', 'no access here.', `<p>You're signed in as <strong>${esc(me.user.email)}</strong>. The Bunny Warren is private to its owner.</p>`);
 }
 

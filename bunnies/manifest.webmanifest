@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "Bunny Health",
-  "short_name": "Bunnies",
+  "name": "The Bunny Warren",
+  "short_name": "Bunny Warren",
   "description": "Medicines, weights, and vet visits for the bunnies",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#17150F",
-  "theme_color": "#17150F",
+  "background_color": "#171310",
+  "theme_color": "#171310",
   "icons": [
     { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
