@@ -246,3 +246,11 @@ details.fold[open] > summary { margin-bottom: .3rem; }
 .entry .tag { display: inline-block; font-size: .78rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; background: var(--sunk); margin-right: .2rem; }
 .entry .detail { display: block; color: var(--ink-2); font-size: .92rem; margin-top: .15rem; white-space: pre-line;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Selects draw their own arrow, set in from the right edge (the browser's sat against it), in the theme's muted ink. */
+select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 1.25rem) 52%, calc(100% - .9rem) 52%; background-size: .35rem .35rem; background-repeat: no-repeat; }
+/* How Often: tap a chip to fill the field, or type anything. */
+.often { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
+.often .chip { font-weight: 600; }

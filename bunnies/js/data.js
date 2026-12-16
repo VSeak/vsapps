@@ -50,7 +50,6 @@ function age(born, until = today()) {
 const fmtMonth = d => new Date(d + 'T00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 const doseText = d => d ? [d.amount, d.how_often].filter(Boolean).join(', ') : '';
 const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
-const datalist = (id, values) => `<datalist id="${id}">${[...new Set(values.filter(Boolean))].sort().map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
 const clean = s => String(s ?? '').trim().replace(/[ \t]+/g, ' ');
 const HOW_OFTEN = ['Once a day', 'Twice a day', 'Three times a day', 'Every other day', 'Once a week', 'As needed'];
 
@@ -110,14 +109,13 @@ async function weightDialog(data, { bunnyId = null, row = null } = {}) {
 
 // New: tick the bunnies who went (one row each). Edit: one bunny's visit.
 async function visitDialog(data, { bunnyId = null, row = null } = {}) {
-  const vets = data.bunnies.flatMap(b => b.visits.map(v => v.vet));
   const pick = row ? '' : `<fieldset class="ticks"><legend>Who Went</legend>${data.living.map(b =>
     `<label class="tick"><input type="checkbox" name="who" value="${b.id}" ${!bunnyId || b.id === bunnyId ? 'checked' : ''}> ${esc(b.name)}</label>`).join('')}</fieldset>`;
   const f = await ask({ title: row ? `Edit ${data.byId.get(row.bunny_id).name}'s Vet Visit` : 'Add Vet Visit', ok: 'Save', wide: true,
     extra: row ? { value: 'delete', label: 'Delete' } : null,
     body: `<label>Date<input type="date" name="on_date" value="${row?.on_date || today()}" required data-need="Pick the day."></label>
       ${pick}
-      <label>Vet or Clinic <span class="muted">optional</span><input name="vet" value="${esc(row?.vet)}" maxlength="80" autocomplete="off" list="vets">${datalist('vets', vets)}</label>
+      <label>Vet or Clinic <span class="muted">optional</span><input name="vet" value="${esc(row?.vet)}" maxlength="80" autocomplete="off"></label>
       <label>Why <span class="muted">optional</span><input name="reason" value="${esc(row?.reason)}" maxlength="200" autocomplete="off" placeholder="Checkup, teeth, not eating…"></label>
       <label>Notes <span class="muted">optional: what the vet found and said</span><textarea name="notes" rows="5" maxlength="4000">${esc(row?.notes)}</textarea></label>` });
   if (!f) return false;
@@ -141,16 +139,30 @@ async function visitDialog(data, { bunnyId = null, row = null } = {}) {
 const doseFields = (d = {}, prefill = {}) => `
   <div class="two">
     <label>Dose<input name="amount" value="${esc(d.amount ?? prefill.amount)}" maxlength="60" autocomplete="off" required data-need="Enter the dose." placeholder="0.4 ml"></label>
-    <label>How Often <span class="muted">optional</span><input name="how_often" value="${esc(d.how_often ?? prefill.how_often)}" maxlength="60" autocomplete="off" list="often">${datalist('often', HOW_OFTEN)}</label>
-  </div>`;
+    <label>How Often <span class="muted">optional</span><input name="how_often" value="${esc(d.how_often ?? prefill.how_often)}" maxlength="60" autocomplete="off"></label>
+  </div>
+  <div class="often" role="group" aria-label="Fill in How Often">${HOW_OFTEN.map(o => `<button type="button" class="chip" data-often="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+
+// A How Often chip fills the field (it stays free text). The chip that matches the field is lit.
+function litOften(form) {
+  const v = form.elements.how_often?.value.trim().toLowerCase();
+  form.querySelectorAll('[data-often]').forEach(c => { const on = c.dataset.often.toLowerCase() === v; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+}
+$('#dlg').addEventListener('click', e => {
+  const chip = e.target.closest('[data-often]');
+  if (!chip) return;
+  const input = chip.form.elements.how_often;
+  input.value = chip.dataset.often;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+});
+$('#dlg').addEventListener('input', e => { if (e.target.name === 'how_often') litOften(e.target.form); });
 
 // Starts a medicine: the medicine and its first dose.
 async function newMedDialog(data, bunnyId = null) {
-  const names = data.bunnies.flatMap(b => b.meds.map(m => m.name));
-  const f = await ask({ title: 'Add Medicine', ok: 'Save', wide: true,
+  const f = await ask({ title: 'Add Medicine', ok: 'Save', wide: true, onOpen: litOften,
     body: `<label>Bunny<select name="bunny_id" required data-need="Pick a bunny.">${bunnyId ? '' : '<option value="">Choose…</option>'}
         ${data.living.map(b => opt(b.id, b.name, b.id === bunnyId)).join('')}</select></label>
-      <label>Medicine<input name="name" maxlength="60" autocomplete="off" required data-need="Type the medicine's name." list="medNames">${datalist('medNames', names)}</label>
+      <label>Medicine<input name="name" maxlength="60" autocomplete="off" required data-need="Type the medicine's name."></label>
       <label>For <span class="muted">optional</span><input name="reason" maxlength="200" autocomplete="off" placeholder="Arthritis, gut, pain…"></label>
       <label>Started<input type="date" name="started_on" value="${today()}" required data-need="Pick the day they started."></label>
       ${doseFields()}
@@ -191,7 +203,7 @@ async function editMedDialog(med) {
 // New: the vet changed the dose (starts filled with the current one). Edit: fix one dose in the history.
 async function doseDialog(med, row = null) {
   const canDelete = row && med.doses.length > 1;
-  const f = await ask({ title: row ? `Edit ${med.name} Dose` : `Change ${med.name} Dose`, ok: 'Save', wide: true,
+  const f = await ask({ title: row ? `Edit ${med.name} Dose` : `Change ${med.name} Dose`, ok: 'Save', wide: true, onOpen: litOften,
     extra: canDelete ? { value: 'delete', label: 'Delete' } : null,
     body: `${row ? '' : `<p class="muted">Now: ${esc(doseText(med.dose))}. The old dose stays in the history.</p>`}
       <label>From<input type="date" name="from_date" value="${row?.from_date || today()}" min="${med.started_on}" required data-need="Pick the day it starts."></label>
