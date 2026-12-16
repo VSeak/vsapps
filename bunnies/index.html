@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bunny Health</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FAF5EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17150F" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" aria-label="Bunny Health"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="ear" d="M11.5 14C9 9.5 8.3 3.6 10.6 3.1c2.4-.5 4 5.6 4.1 10.4zM20.5 14c2.5-4.5 3.2-10.4.9-10.9-2.4-.5-4 5.6-4.1 10.4z"/><path class="ear-in" d="M12.4 12.6C11 9.3 10.6 5.3 11.3 5.1c.8-.2 1.8 3.8 2 7.3zM19.6 12.6c1.4-3.3 1.8-7.3 1.1-7.5-.8-.2-1.8 3.8-2 7.3z"/><ellipse class="head" cx="16" cy="20" rx="9" ry="8"/><path class="cross" d="M14.6 16.4h2.8v2.2h2.2v2.8h-2.2v2.2h-2.8v-2.2h-2.2v-2.8h2.2z"/></svg><b class="brand-name">Bunny Health</b></a>
+  <nav class="nav" hidden><a href="#/">Home</a><a href="#/log">Log</a></nav>
+  <button id="signOut" class="ghost small" hidden>Sign Out</button>
+</header>
+<div id="installBar" hidden><img src="apple-touch-icon.png" alt=""><p></p>
+  <div class="install-btns"><button type="button" class="ghost small" data-install="later">Not Now</button><button type="button" class="primary small" data-install="go" hidden>Install</button></div></div>
+<main id="app"></main>
+<div id="flash" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+
+<!-- Plain scripts, not modules: they share one global scope, in this order. boot() runs after the last one. -->
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+<script src="js/data.js"></script>
+<script src="js/home.js"></script>
+<script src="js/log.js"></script>
+<script>boot();</script>
+</body>
+</html>

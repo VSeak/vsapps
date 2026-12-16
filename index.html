@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,700&family=Sora:wght@600&family=Outfit:wght@700&family=IBM+Plex+Sans:wght@400&family=DM+Serif+Display&family=Karla:wght@400&family=Fredoka:wght@600&family=Nunito:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,700&family=Sora:wght@600&family=Outfit:wght@700&family=IBM+Plex+Sans:wght@400&family=DM+Serif+Display&family=Karla:wght@400&family=Fredoka:wght@600&family=Nunito:wght@400&family=Young+Serif&family=Figtree:wght@400&display=swap" rel="stylesheet">
 <style>
 /* Home: midnight blue and crimson. Each card wears its own app's colors. */
 :root {
@@ -21,6 +21,8 @@
   --pt-card: #3A2230; --pt-ink: #FFF6EE; --pt-muted: #D9C3CC; --pt-line: #4E3242; --pt-accent: #FF6B83; --pt-gold: #F4BF45;
   /* Kiddo Draw: pine and cranberry */
   --xm-card: #1E3B2F; --xm-ink: #F7F3EC; --xm-muted: #AFC2B7; --xm-line: #2C4E3F; --xm-accent: #E5566B; --xm-gold: #F2C14E;
+  /* Bunny Health: clover and carrot */
+  --bn-card: #2E4A26; --bn-ink: #FAF5EA; --bn-muted: #C9D6BF; --bn-line: #3E5E34; --bn-accent: #F08A4B; --bn-ear: #F3B48C;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -81,6 +83,12 @@ h1::after { content: ""; display: block; width: 100%; height: 4px; border-radius
 .pt::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--pt-accent), var(--pt-gold)); }
 .pt .brand h2 { font: 600 1.35rem/1 Fredoka, sans-serif; }
 .pt .sub { color: var(--pt-gold); }
+/* Bunny Health: a clover card in both themes, a carrot line on top */
+.bunnies { --card: var(--bn-card); --ink: var(--bn-ink); --muted: var(--bn-muted); --line: var(--bn-line); --accent: var(--bn-accent);
+  font-family: Figtree, Inter, sans-serif; position: relative; overflow: hidden; }
+.bunnies::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--bn-accent); }
+.bunnies .brand h2 { font: 400 1.3rem/1 "Young Serif", serif; }
+.bunnies .sub { color: var(--bn-ear); }
 </style>
 </head>
 <body>
@@ -116,11 +124,18 @@ h1::after { content: ""; display: block; width: 100%; height: 4px; border-radius
         <div><h2>PT Pal</h2><span class="sub">Physical Therapy</span></div>
       </div>
     </a>
+    <!-- Bunny Health is private too: hidden unless its app has seen the owner sign in on this device (bunnies/js/app.js sets the flag). -->
+    <a class="app bunnies" href="bunnies/" hidden>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11.5 14C9 9.5 8.3 3.6 10.6 3.1c2.4-.5 4 5.6 4.1 10.4zM20.5 14c2.5-4.5 3.2-10.4.9-10.9-2.4-.5-4 5.6-4.1 10.4z" fill="#FAF5EA"/><path d="M12.4 12.6C11 9.3 10.6 5.3 11.3 5.1c.8-.2 1.8 3.8 2 7.3zM19.6 12.6c1.4-3.3 1.8-7.3 1.1-7.5-.8-.2-1.8 3.8-2 7.3z" fill="#F3B48C"/><ellipse cx="16" cy="20" rx="9" ry="8" fill="#FAF5EA"/><path d="M14.6 16.4h2.8v2.2h2.2v2.8h-2.2v2.2h-2.8v-2.2h-2.2v-2.8h2.2z" fill="#E8793A"/></svg>
+        <div><h2>Bunny Health</h2><span class="sub">Rabbit Care</span></div>
+      </div>
+    </a>
   </div>
 </main>
 <script>
   // Private cards, each with the flag its app sets on a device where the owner has signed in.
-  const privateCards = [['.app.fire', 'vsapps.fireOwner'], ['.app.xmas', 'vsapps.xmasOwner'], ['.app.pt', 'vsapps.ptOwner']].map(([sel, flag]) => {
+  const privateCards = [['.app.fire', 'vsapps.fireOwner'], ['.app.xmas', 'vsapps.xmasOwner'], ['.app.pt', 'vsapps.ptOwner'], ['.app.bunnies', 'vsapps.bunOwner']].map(([sel, flag]) => {
     const card = document.querySelector(sel);
     try { if (localStorage.getItem(flag)) card.hidden = false; } catch {}
     return card;
