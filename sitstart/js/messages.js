@@ -470,9 +470,14 @@ async function pushOn(asked = false) {
   let sub = await reg.pushManager.getSubscription();
   // Made with an older key: start again with this one.
   if (sub && sub.options.applicationServerKey && b64u(sub.options.applicationServerKey) !== CONFIG.vapidKey) { await sub.unsubscribe(); sub = null; }
-  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(CONFIG.vapidKey) });
-  const j = sub.toJSON();
-  must(await sb.rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_agent: navigator.userAgent }));
+  const save = async () => {
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(CONFIG.vapidKey) });
+    const j = sub.toJSON();
+    return must(await sb.rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_agent: navigator.userAgent }));
+  };
+  // False: the push service already turned this address down (push_dead), though the browser still hands it out.
+  // Throw it away and save a new one, once.
+  if (await save() === false) { await sub.unsubscribe(); sub = null; await save(); }
   return true;
 }
 const pushSub = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();

@@ -911,15 +911,42 @@ create table public.push_subscriptions (
 create index on public.push_subscriptions (user_id);
 alter table public.push_subscriptions enable row level security;
 
+-- Addresses the push service said are gone (404 or 410), so a phone that still hands one out gets a new one instead
+-- of saving the dead one again (migration 2026-12-16-push-dead-endpoints.sql). No rules: only the trigger and
+-- save_push_subscription (security definer) touch it.
+create table public.push_dead (
+  endpoint text primary key,
+  at timestamptz not null default now()
+);
+alter table public.push_dead enable row level security;
+
+-- A device removed by the Edge Function (service role, after a 404 or 410) or in the SQL Editor has no signed-in
+-- caller; Turn Off and Sign Out (drop_push_subscription) do, and those addresses still work.
+create function public.push_sub_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then
+    insert into public.push_dead (endpoint) values (old.endpoint) on conflict do nothing;
+  end if;
+  return old;
+end;
+$$;
+revoke execute on function public.push_sub_gone() from public, anon, authenticated;
+create trigger push_sub_gone after delete on public.push_subscriptions
+  for each row execute function public.push_sub_gone();
+
 -- This device now belongs to the signed-in person (a shared phone moves to whoever signed in last).
-create function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_agent text default '') returns void
+-- False, and nothing saved, for an address the push service already turned down: the page then makes a new one.
+create function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_agent text default '') returns boolean
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  if exists (select 1 from public.push_dead where endpoint = p_endpoint) then return false; end if;
   insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_key, user_agent)
     values (auth.uid(), p_endpoint, p_p256dh, p_auth, left(coalesce(p_agent, ''), 300))
   on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth_key = excluded.auth_key,
     user_agent = excluded.user_agent;
+  return true;
 end;
 $$;
 revoke execute on function public.save_push_subscription(text, text, text, text) from public, anon;
